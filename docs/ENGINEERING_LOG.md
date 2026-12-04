@@ -55,3 +55,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added constitutional admission/freshness contract and fixed cell/audit budgets; telemetry cannot authorize operations.
 - Added 18 tests and matched benchmark (100 warm, 30 injected faults, six hangs), checked CI summary and artifacts. CI pending at commit time. Activation timing excludes watchdog detection and full replenishment.
 - Limitations: synthetic Node workers share a process, local POSIX checkpoint only, stale locks require operator reconciliation, no live integration or automatic generated-code mutation. See docs/PHOENIX.md.
+
+## 2026-12-04 — Phase V qualification correction
+- Initial run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47412152633 failed: 64 passed, two failed in test teardown. Temporary directories were deleted before the runtime released its writer lock, causing ENOENT; benchmark did not run.
+- Corrected fixture lifetime so the test suite removes temporary directories only after all test-level close hooks finish. No runtime lock safety checks weakened. Requalification required.

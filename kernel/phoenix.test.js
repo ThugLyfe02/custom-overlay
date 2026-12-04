@@ -1,10 +1,11 @@
 "use strict";
-const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const {test,after}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const {Phoenix}=require("./phoenix"),{CheckpointStore}=require("./checkpoint"),{RingLedger}=require("./ledger"),{reduce,digest}=require("./model"),{posture}=require("./constitution");
 const e=(v=1,extra={})=>({type:"observe",service:"MAPS",sourceVersion:v,observedAt:v,status:"available",evidence:"synthetic:phoenix-"+v,...extra});
 const add=(l,event)=>l.append(event,digest(reduce(l.snapshot(),event)));
 const durableAdd=(l,event)=>l.commit(event,digest(reduce(l.snapshot(),event)));
-const tmp=t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-phoenix-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir};
+const tempDirs=[];after(()=>{for(const dir of tempDirs)fs.rmSync(dir,{recursive:true,force:true})});
+const tmp=()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-phoenix-"));tempDirs.push(dir);return dir};
 async function start(t,options={}){const p=await new Phoenix({deadlineMs:250,startupMs:5000,...options}).start();t.after(()=>p.close());return p}
 test("restored ring continues the same hash chain across eviction",()=>{const l=new RingLedger(2);for(let i=1;i<=5;i++)add(l,e(i));const r=RingLedger.restore(l.export());assert.deepEqual(r.export(),l.export());assert.deepEqual(add(r,e(6)),add(l,e(6)));assert.deepEqual(r.verify(),l.verify())});
 test("checkpoint acknowledged record survives reopen and anchor pin",t=>{const dir=tmp(t);const j=new CheckpointStore(dir,{capacity:2});durableAdd(j,e());durableAdd(j,e(2));durableAdd(j,e(3));const packet=j.evidence();j.close();const k=new CheckpointStore(dir,{capacity:2,expectedAnchor:{head:packet.head,sequence:3}});try{assert.deepEqual(k.evidence(),packet);durableAdd(k,e(4));assert.equal(k.verify().sequence,4)}finally{k.close()}});
