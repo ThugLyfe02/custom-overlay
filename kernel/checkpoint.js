@@ -16,6 +16,8 @@ class CheckpointStore{
   this.#lockFd=fs.openSync(this.#lock,"wx",0o600);
   try{
    fs.writeFileSync(this.#lockFd,JSON.stringify({pid:process.pid,mode:"synthetic"})+"\n");fs.fsyncSync(this.#lockFd);syncDir(this.#dir);
+   // Refuse a split history when a different durable backend already owns this directory.
+   try{fs.lstatSync(path.join(this.#dir,"events.wal"));throw Error("WAL present; explicit migration required")}catch(e){if(e.code!=="ENOENT")throw e}
    let existing=null;try{existing=readPacket(this.#file)}catch(e){if(e.code!=="ENOENT")throw e}
    if(existing===null){if(expectedAnchor!==null)throw Error("expected checkpoint missing");this.#ledger=new RingLedger(capacity);this.#persist(this.#ledger.export())}
    else{this.#ledger=RingLedger.restore(existing);if(existing.capacity!==capacity)throw Error("checkpoint capacity mismatch");if(expectedAnchor&&(expectedAnchor.head!==existing.head||expectedAnchor.sequence!==existing.sequence))throw Error("external checkpoint anchor mismatch")}

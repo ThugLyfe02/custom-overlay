@@ -26,7 +26,7 @@ function parse(fd,capacity){
   if(!raw||Buffer.byteLength(raw)+1>MAX_RECORD_BYTES)throw Error("invalid journal frame");
   const x=JSON.parse(raw);
   if(x.type!=="record"||!x.record)throw Error("invalid journal record");
-  const r=ledger.append(x.record.event,x.record.stateHash);
+  let r;try{r=ledger.append(x.record.event,x.record.stateHash)}catch(e){throw new Error("journal record integrity mismatch",{cause:e})}
   if(!same(r,x.record))throw Error("journal integrity mismatch");
  }
  return {ledger,records:lines.length,bytes:bytes.length};

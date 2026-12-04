@@ -96,3 +96,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added externally keyed Ed25519 anchor signing/verification, domain separation, stream/sequence/freshness checks and retained historical reconstruction. No production signing key configured.
 - Added 12 tests including actual SIGKILL after durable acknowledgment and signed-anchor Phoenix recovery. Matched 150-per-backend fsync benchmark, including compaction; new wal.json artifact. CI pending at commit time. See docs/PALIMPSEST.md.
 - Limits: operator-owned local POSIX filesystem, no independent anchor service or power-loss proof, public repository, synthetic only.
+
+## 2026-12-04 — Phase VIII qualification correction
+- Initial WAL run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47414509767: 91 passed, one failed; altered record was correctly refused but its error was "candidate hash mismatch" instead of the expected journal integrity classification. Wrapped record-replay errors as journal integrity failures while retaining causes; no corruption acceptance changed.
+- Also made the backend migration refusal symmetric (checkpoint cannot initialize over existing WAL) and tightened signed anchor hash field types. Added explicit reverse migration regression. Requalification pending.

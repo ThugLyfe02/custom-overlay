@@ -4,7 +4,7 @@ const {replayPacket}=require("./ledger");
 const DOMAIN="mav-sovereign/anchor/v1\n";
 const HEX=/^[a-f0-9]{64}$/;
 function payload(x){
- if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).length!==7||x.format!==1||x.mode!=="synthetic"||typeof x.stream!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(x.stream)||!Number.isSafeInteger(x.sequence)||x.sequence<0||!HEX.test(x.head??"")||!HEX.test(x.stateHash??"")||!Number.isSafeInteger(x.issuedAt)||x.issuedAt<0)throw Error("invalid anchor payload");
+ if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).length!==7||x.format!==1||x.mode!=="synthetic"||typeof x.stream!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(x.stream)||!Number.isSafeInteger(x.sequence)||x.sequence<0||typeof x.head!=="string"||typeof x.stateHash!=="string"||!HEX.test(x.head)||!HEX.test(x.stateHash)||!Number.isSafeInteger(x.issuedAt)||x.issuedAt<0)throw Error("invalid anchor payload");
  return {format:1,mode:"synthetic",stream:x.stream,sequence:x.sequence,head:x.head,stateHash:x.stateHash,issuedAt:x.issuedAt};
 }
 function key(x,kind){const k=x?.type===kind?x:kind==="private"?createPrivateKey(x):createPublicKey(x);if(k.type!==kind||k.asymmetricKeyType!=="ed25519")throw Error("Ed25519 key required");return k}
