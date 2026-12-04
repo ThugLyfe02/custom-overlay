@@ -49,8 +49,15 @@ jobs:
         run: node kernel/wasm-predicate.js > wasm.json
       - name: Bounded workload saturation qualification
         run: node kernel/scheduler-qualify.js > scheduler.json
+      - name: Real browser Observatory qualification
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node observatory/browser-qualify.js > browser.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
+      - name: Bind and verify qualification evidence
+        run: node assurance/manifest-cli.js demo . "$GITHUB_SHA" "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-qualification
@@ -66,5 +73,10 @@ jobs:
             wal.json
             wasm.json
             scheduler.json
+            browser.json
+            browser-desktop.png
+            browser-mobile.png
+            qualification-manifest.json
+            ci-ephemeral-public-key.pem
             provenance.json
             docs/ENGINEERING_LOG.md

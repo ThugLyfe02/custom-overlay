@@ -46,3 +46,6 @@ Run all tests:
 node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js
 ```
 See docs/PHOENIX.md, docs/HYPERVISOR.md and docs/OBSERVATORY.md for scope, measured evidence and limitations. Linux CI also builds the independent Rust qualification watchdog.
+
+### Temporal Observatory and durable qualification
+Use the retained-sequence selector in the Kernel Observatory to inspect verified historical state without changing the runtime. Optional Phoenix persistence:"wal" uses an incremental synchronized journal (see docs/PALIMPSEST.md). Experimental WebAssembly predicates and bounded scheduling are documented in docs/METABOLISM.md. CI publishes a fixed evidence manifest and an ephemeral demonstration verification key; independently trusted signing requires separate key custody. See docs/OBSERVATORY-V2.md.

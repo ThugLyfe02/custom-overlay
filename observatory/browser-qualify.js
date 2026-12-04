@@ -1,0 +1,53 @@
+"use strict";
+const {spawn}=require("node:child_process"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),assert=require("node:assert/strict"),{setTimeout:delay}=require("node:timers/promises");
+const {start}=require("./server");
+async function until(fn,label,ms=10000){const end=Date.now()+ms;let last;while(Date.now()<end){try{const value=await fn();if(value)return value}catch(e){last=e}await delay(50)}throw Error("Timed out: "+label+(last?": "+last.message:""))}
+async function boundedFetch(url){return fetch(url,{signal:AbortSignal.timeout(1500)})}
+class CDP{
+ constructor(ws){this.ws=ws;this.id=0;this.pending=new Map();this.exceptions=[];ws.addEventListener("message",e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.id){const p=this.pending.get(m.id);if(!p)return;clearTimeout(p.timer);this.pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}else if(m.method==="Runtime.exceptionThrown")this.exceptions.push(m.params?.exceptionDetails?.text??"Runtime exception")});ws.addEventListener("close",()=>{for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error("CDP disconnected"))}this.pending.clear()})}
+ call(method,params={}){return new Promise((resolve,reject)=>{const id=++this.id,timer=setTimeout(()=>{this.pending.delete(id);reject(Error("CDP timeout "+method))},5000);this.pending.set(id,{resolve,reject,timer});try{this.ws.send(JSON.stringify({id,method,params}))}catch(e){clearTimeout(timer);this.pending.delete(id);reject(e)}})}
+ async evaluate(expression){const r=await this.call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error("Browser evaluation failed");return r.result.value}
+}
+async function main(){
+ const binary=process.env.CHROME_BIN;if(!binary)throw Error("CHROME_BIN must point to the installed CI Chromium/Chrome");
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-browser-"));let app,child,ws,exit;
+ try{
+  app=await start({port:0,backend:"thread"});
+  for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
+  child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+  exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
+  const port=await until(()=>{if(child.exitCode!==null)throw Error("Chrome exited");const lines=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");return /^[0-9]+$/.test(lines[0])?Number(lines[0]):null},"Chrome debugging port");
+  const target=await until(async()=>{const r=await boundedFetch("http://127.0.0.1:"+port+"/json/list");return (await r.json()).find(t=>t.type==="page"&&t.webSocketDebuggerUrl)},"Chrome page");
+  const debuggerUrl=new URL(target.webSocketDebuggerUrl);assert.equal(debuggerUrl.protocol,"ws:");assert.equal(debuggerUrl.hostname,"127.0.0.1");assert.equal(Number(debuggerUrl.port),port);
+  ws=new WebSocket(debuggerUrl.href);await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error("CDP connection timeout")),5000);ws.addEventListener("open",()=>{clearTimeout(t);resolve()},{once:true});ws.addEventListener("error",()=>{clearTimeout(t);reject(Error("CDP connection failed"))},{once:true})});
+  const c=new CDP(ws);await c.call("Runtime.enable");await c.call("Page.enable");
+  await c.call("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await c.call("Page.navigate",{url:app.origin+"/observatory/"});
+  await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"&&document.getElementById("sequence")?.textContent==="3"'),"live observation");
+  assert.equal(await c.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  await c.evaluate('(()=>{const e=document.getElementById("history-sequence");e.value="1";e.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("history-inspect").click();return true})()');
+  await until(()=>c.evaluate('document.getElementById("history-status")?.textContent.includes("HISTORICAL")&&document.getElementById("history-state")?.textContent.includes("DEGRADED")'),"historical replay");
+  assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"3");
+  assert.equal(await c.evaluate('document.getElementById("history-state").children.length'),8);
+  await c.evaluate('document.getElementById("history-title").scrollIntoView({block:"center"})');
+  fs.writeFileSync("browser-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await until(()=>c.evaluate('innerWidth===390&&document.documentElement.scrollWidth<=innerWidth'),"mobile layout");
+  fs.writeFileSync("browser-mobile.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.evaluate('document.getElementById("pause").click()');
+  assert.equal(await c.evaluate('document.getElementById("connection").textContent'),"PAUSED");
+  assert.equal(await c.evaluate('document.getElementById("history-state").children.length'),0);
+  assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
+  await c.evaluate('document.getElementById("pause").click()');
+  await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"resume updates");
+  await app.close();app=null;
+  await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="CONNECTION LOST"'),"disconnect handling");
+  assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
+  assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
+  assert.equal(c.exceptions.length,0);
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception"],screenshots:["browser-desktop.png","browser-mobile.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
+  console.log(JSON.stringify(report,null,2));
+ }finally{ws?.close();if(app)await app.close();if(child&&child.exitCode===null&&child.signalCode===null){child.kill("SIGTERM");await Promise.race([exit,delay(2000)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([exit,delay(2000)])}}fs.rmSync(profile,{recursive:true,force:true})}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,6 +1,7 @@
 "use strict";
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),{setTimeout:delay}=require("node:timers/promises");
 const {Phoenix}=require("../kernel/phoenix"),{SERVICES}=require("../kernel/model");
+const {reconstructAt}=require("../kernel/ledger");
 const ROOT=path.resolve(__dirname,".."),MAX_AGE=10000;
 const assets=new Map([
  ["/",["index.html","text/html; charset=utf-8"]],
@@ -40,6 +41,17 @@ async function start({port=8765,backend="process",demo=false}={}){
   if(req.url==="/api/observatory/v1"){
    try{return send(req,res,200,"application/json; charset=utf-8",JSON.stringify(view()))}
    catch{return plain(503,"Observation unavailable")}
+  }
+  const historyMatch=/^\/api\/observatory\/v1\/history\/(0|[1-9][0-9]{0,15})$/.exec(req.url);
+  if(historyMatch){
+   const sequence=Number(historyMatch[1]);
+   if(!Number.isSafeInteger(sequence))return plain(400,"Invalid history sequence");
+   try{
+    const packet=runtime.evidence();
+    if(sequence<packet.checkpoint.sequence||sequence>packet.sequence)return plain(416,"Sequence outside retained history");
+    const reconstructed=reconstructAt(packet,sequence);
+    return send(req,res,200,"application/json; charset=utf-8",JSON.stringify({format:1,mode:"synthetic-historical",productionAuthority:false,sequence,latestSequence:packet.sequence,firstRetainedSequence:packet.checkpoint.sequence,state:reconstructed.state,head:reconstructed.head,stateHash:reconstructed.stateHash,warning:"Historical reconstruction; not current health or authorization."}));
+   }catch{return plain(503,"Historical evidence unavailable")}
   }
   const f=files.get(req.url);
   if(!f)return plain(404,"Not found");

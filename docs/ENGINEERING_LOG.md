@@ -109,3 +109,13 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added bounded Phoenix observation scheduler with fixed critical reserve, per-service caps, finite priority bursts, FIFO, TTL and explicit backpressure/cancellation. No hidden retries or production authority.
 - Added 10 tests and actual-runtime saturation harness: four bursts of 200 offers with 64 queued slots; checked commit/rejection counts, queue metrics, final replay and capacity. CI pending at commit time. See docs/METABOLISM.md.
 - Limits: narrow trusted compiler, not arbitrary Wasm sandbox or distributed resource governor; caller reconciles rejected source versions. No production integration.
+
+## 2026-12-04 — Phase IX confirmation
+- Commit 2bafce6cefa281aa11022e87643c8197b45e2acf passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47415102534 (103 tests, zero failures). WASM: 30,772 differential evaluations, zero interpreter disagreements, three review-eligible and four rejected against oracle. METABOLISM: 800 offers, 256 committed, 544 explicit capacity rejections, peak queue 64, exact replay verified. No production promotion or integration.
+- Second durable matched p99: checkpoint 2.818 ms, WAL 1.911 ms, 150 samples each including compaction. Runner-specific variance reported.
+
+## 2026-12-04 — Phase X / Temporal Observatory and qualification evidence
+- Added historical reconstruction endpoint and interactive sequence selector with separate historical posture, chain/state proof, bounds, pause/disconnect clearing and stale-response rejection.
+- Added exact-file Ed25519 qualification manifest, independently pinnable public-key verification, tamper/identity/path tests and ephemeral CI signing smoke. No independent signer or private key custody configured.
+- Added real Chrome CI qualification for desktop/mobile overflow, historical replay, pause/resume, disconnection, exceptions; screenshots and report included in evidence package. Five additional automated tests plus separate browser harness. Pending CI at commit time. See docs/OBSERVATORY-V2.md.
+- Browser checks are targeted, not comprehensive visual/accessibility certification. Public repo and synthetic-only authority unchanged.

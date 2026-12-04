@@ -17,5 +17,13 @@
 </div>
 <section class="panel ledger"><div class="panel-head"><div><div class="kicker">03 / FORENSIC TRACE</div><h2>Decisions &amp; containment</h2></div><span class="chip">LAST 48 EVENTS</span></div><div class="table-wrap"><table><thead><tr><th scope="col">Seq</th><th scope="col">Event</th><th scope="col">Attempt</th><th scope="col">Outcome</th><th scope="col">Duration</th></tr></thead><tbody id="audit"><tr><td colspan="5">No current evidence.</td></tr></tbody></table></div></section>
 <section class="panel evidence"><div><div class="kicker">04 / CHECKPOINT INTEGRITY</div><h2>Verified chain tip</h2><code id="head">—</code></div><dl class="details"><div><dt>Checkpoint</dt><dd id="checkpoint">—</dd></div><div><dt>Retained events</dt><dd id="retained">—</dd></div><div><dt>Durability</dt><dd id="durability">—</dd></div></dl></section>
+<section class="panel time-machine" aria-labelledby="history-title">
+<div class="panel-head"><div><div class="kicker">05 / PALIMPSEST</div><h2 id="history-title">Reconstruct the past</h2></div><span class="chip">READ-ONLY REPLAY</span></div>
+<p class="note">Inspect an exact retained verified state. Recorded statuses are historical observations, not current service health. Replay never changes the runtime.</p>
+<div class="history-controls"><div class="history-range"><label for="history-sequence">Retained sequence: <output id="history-selected" for="history-sequence">—</output></label><input type="range" id="history-sequence" min="0" max="0" value="0" disabled><span id="history-bounds" class="note">Awaiting live bounds</span></div><button id="history-inspect" type="button" disabled>Inspect historical state</button></div>
+<p id="history-status" role="status" class="note">No historical state selected.</p>
+<div id="history-state" class="history-state"></div>
+<dl class="details history-proof"><div><dt>Historical chain tip</dt><dd><code id="history-head">—</code></dd></div><div><dt>Historical state digest</dt><dd><code id="history-digest">—</code></dd></div></dl>
+</section>
 <footer>AEGIS / local demonstration · Read-only HTTP surface · No production mutation authority · No external services</footer>
 </main><script src="./console.js"></script></body></html>
