@@ -25,3 +25,15 @@ Repository is public. No confidential data, credentials or private architecture 
 
 ## Log protocol
 Every substantive change must append a dated entry recording scope, decisions, tests, evidence links, limitations and next gates. Never overwrite historical findings; append corrections. Git history identifies the exact revision. Runtime events are separate from this engineering ledger. Do not claim a test passed until its run is confirmed.
+
+## 2026-12-04 — Phase III confirmation
+- Arena commit 24692fa81895168d8cfb45eef9ce722717d7bd2a passed CI: https://github.com/ThugLyfe02/custom-overlay/actions/runs/47367240548.
+- Synthetic predictive results do not establish real commercial accuracy.
+
+## 2026-12-04 — Phase IV / Mav Sovereign Overlay: Ouroboros kernel
+- Implemented actual triple-worker supervisor, deterministic host verification, two-of-three commit gate, 150 ms default request watchdog, worker termination and known-good replacement; explicit no-quorum rejection.
+- Implemented checkpointed bounded hash-linked observation ring, deterministic reconstruction and integrity validation.
+- Added 15 tests covering real local worker failures, malformed inputs, divergence, concurrency, replay, checkpoint corruption and lifecycle.
+- Added executable kernel benchmark: 100 measured warm observations after 10 warmups, 25 single-cell injected failures, five two-cell no-quorum cases and explicit retries. CI produces kernel.json with measured latency distributions, per-fault evidence and replay tip.
+- Decision: do not auto-execute generated patches, conceal stale data, fake provider responses, or perform chaos against production. Node workers are trusted-code isolation only; no Rust/Wasm/Docker implementation, hard real-time SLA, production integration or durable kernel ring yet.
+- Verification status: pending for this commit; follow exact commit Actions evidence. See docs/KERNEL.md for scope and release gates.

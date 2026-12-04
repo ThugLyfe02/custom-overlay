@@ -5,7 +5,7 @@ permissions:
 jobs:
   deterministic-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,9 +14,10 @@ jobs:
         with:
           node-version: '22'
       - run: node --check engine.js && node --check app.js
-      - run: node --test tests.js assurance/*.test.js
+      - run: node --test tests.js assurance/*.test.js kernel/kernel.test.js
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
+      - run: node kernel/qualify.js > kernel.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
@@ -25,5 +26,6 @@ jobs:
           path: |
             qualification.json
             arena.json
+            kernel.json
             provenance.json
             docs/ENGINEERING_LOG.md
