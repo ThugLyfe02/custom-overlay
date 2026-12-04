@@ -18,6 +18,10 @@ jobs:
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
       - run: node kernel/qualify.js > kernel.json
+      - name: Verify and publish measured kernel evidence
+        run: |
+          set -o pipefail
+          node kernel/report.js kernel.json | tee kernel-summary.md
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
@@ -27,5 +31,6 @@ jobs:
             qualification.json
             arena.json
             kernel.json
+            kernel-summary.md
             provenance.json
             docs/ENGINEERING_LOG.md

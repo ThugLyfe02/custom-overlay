@@ -37,3 +37,10 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added executable kernel benchmark: 100 measured warm observations after 10 warmups, 25 single-cell injected failures, five two-cell no-quorum cases and explicit retries. CI produces kernel.json with measured latency distributions, per-fault evidence and replay tip.
 - Decision: do not auto-execute generated patches, conceal stale data, fake provider responses, or perform chaos against production. Node workers are trusted-code isolation only; no Rust/Wasm/Docker implementation, hard real-time SLA, production integration or durable kernel ring yet.
 - Verification status: pending for this commit; follow exact commit Actions evidence. See docs/KERNEL.md for scope and release gates.
+
+## 2026-12-04 — Phase IV qualification confirmation
+- Verified kernel commit 0739640d965ec478db6e44b3c4292f7690d82153: https://github.com/ThugLyfe02/custom-overlay/actions/runs/47411060756 completed successfully.
+- GitHub job logs confirm 48 tests passed, zero failed, zero cancelled. Real worker hang and two-worker no-quorum tests passed. Both prior qualification suites and the kernel benchmark completed.
+- Evidence artifact https://github.com/ThugLyfe02/custom-overlay/actions/runs/47411060756/artifacts/15881369358 contains raw benchmark and provenance; artifact retention is finite. No numerical latency claim inferred from job completion.
+- Follow-up: added checked benchmark reporting (kernel/report.js), sample-count, state-replay and quorum evidence assertions, explicit 12 ms aspiration comparison, CI step summary and exported kernel-summary.md. Next CI must confirm the report checks; timing is runner-specific.
+- Scope unchanged: synthetic, isolated trusted code; no production connection or automatic mutation.
