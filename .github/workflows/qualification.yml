@@ -1,7 +1,5 @@
 name: AEGIS Qualification
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
@@ -13,13 +11,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: JavaScript syntax checks
-        run: |
-          node --check engine.js
-          node --check app.js
-          node --check tests.js
-      - name: Deterministic resilience tests
-        run: node --test tests.js
-      - name: Static integrity contracts
-        run: |
-          node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');for(const s of ['engine.js','app.js','styles.css','data-panel=','SYNTHETIC'])if(!h.includes(s))throw Error('Missing contract '+s);"
+      - run: node --check engine.js && node --check app.js
+      - run: node --test tests.js assurance/projection.test.js
+      - run: node assurance/qualify.js > qualification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-qualification
+          path: qualification.json
