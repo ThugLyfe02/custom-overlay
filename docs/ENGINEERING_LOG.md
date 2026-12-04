@@ -100,3 +100,12 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-04 — Phase VIII qualification correction
 - Initial WAL run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47414509767: 91 passed, one failed; altered record was correctly refused but its error was "candidate hash mismatch" instead of the expected journal integrity classification. Wrapped record-replay errors as journal integrity failures while retaining causes; no corruption acceptance changed.
 - Also made the backend migration refusal symmetric (checkpoint cannot initialize over existing WAL) and tightened signed anchor hash field types. Added explicit reverse migration regression. Requalification pending.
+
+## 2026-12-04 — Phase VIII confirmation
+- Commit 99623b9f4b1e41b144536cf58f585eeee685b904 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47414698230 (93 tests, zero failures). Incremental WAL and exact signed-anchor recovery passed. Matched 150 synchronized commits per backend: checkpoint p99 5.235 ms, WAL p99 1.532 ms, including compaction. Synthetic filesystem run only.
+
+## 2026-12-04 — Phase IX / METABOLISM and GENESIS V2
+- Added closed AST-to-WebAssembly compiler with static range analysis, zero imports, one bounded straight-line function, no memory or external bytecode. Differential qualification against existing interpreter and independent oracle; 30,772 evaluations across seven variants. No automatic promotion.
+- Added bounded Phoenix observation scheduler with fixed critical reserve, per-service caps, finite priority bursts, FIFO, TTL and explicit backpressure/cancellation. No hidden retries or production authority.
+- Added 10 tests and actual-runtime saturation harness: four bursts of 200 offers with 64 queued slots; checked commit/rejection counts, queue metrics, final replay and capacity. CI pending at commit time. See docs/METABOLISM.md.
+- Limits: narrow trusted compiler, not arbitrary Wasm sandbox or distributed resource governor; caller reconciles rejected source versions. No production integration.

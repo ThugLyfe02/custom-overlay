@@ -45,6 +45,10 @@ jobs:
           node -e "const r=require('./genesis.json');if(r.cases!==4396||r.reports.filter(x=>x.eligibleForHumanReview).length!==3||r.reports.some(x=>x.productionPromotion)||r.productionPromotion)throw Error('invalid candidate qualification');console.log('GENESIS:',r.cases,'cases;',r.reports.filter(x=>x.eligibleForHumanReview).length,'eligible for review;',r.reports.filter(x=>x.mismatches>0).length,'rejected; no production promotion');"
       - name: Matched durable journal qualification
         run: node kernel/wal-qualify.js > wal.json
+      - name: Closed Wasm differential qualification
+        run: node kernel/wasm-predicate.js > wasm.json
+      - name: Bounded workload saturation qualification
+        run: node kernel/scheduler-qualify.js > scheduler.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
@@ -60,5 +64,7 @@ jobs:
             process-qualification.json
             genesis.json
             wal.json
+            wasm.json
+            scheduler.json
             provenance.json
             docs/ENGINEERING_LOG.md
