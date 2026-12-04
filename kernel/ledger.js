@@ -23,10 +23,23 @@ class RingLedger{
   return l;
  }
  snapshot(){return clone(this.#state)}
- append(raw,verifiedHash){const e=normalize(raw),next=reduce(this.#state,e),stateHash=digest(next);if(verifiedHash!==stateHash)throw Error("candidate hash mismatch");const rec={sequence:next.sequence,previous:this.#head,event:e,stateHash,hash:recordHash(this.#head,e,stateHash,next.sequence)};
+ preview(raw,verifiedHash){
+  const e=normalize(raw),next=reduce(this.#state,e),stateHash=digest(next);
+  if(verifiedHash!==stateHash)throw Error("candidate hash mismatch");
+  return {sequence:next.sequence,previous:this.#head,event:e,stateHash,hash:recordHash(this.#head,e,stateHash,next.sequence)};
+ }
+ append(raw,verifiedHash){const rec=this.preview(raw,verifiedHash),next=reduce(this.#state,rec.event);
  if(this.#records.length===this.#capacity){const oldest=this.#records[0],state=reduce(this.#checkpoint.state,oldest.event);if(digest(state)!==oldest.stateHash||oldest.previous!==this.#checkpoint.head||oldest.hash!==recordHash(oldest.previous,oldest.event,oldest.stateHash,oldest.sequence))throw Error("checkpoint advance integrity mismatch");this.#checkpoint={sequence:oldest.sequence,head:oldest.hash,state,stateHash:oldest.stateHash};this.#records.shift()}
  this.#records.push(rec);this.#head=rec.hash;this.#state=next;return clone(rec)}
  export(){return clone({format:1,capacity:this.#capacity,checkpoint:this.#checkpoint,records:this.#records,head:this.#head,stateHash:digest(this.#state),sequence:this.#state.sequence})}
  verify(){return replayPacket(this.export())}
+ stateAt(sequence){return reconstructAt(this.export(),sequence)}
 }
-module.exports={RingLedger,replayPacket};
+function reconstructAt(packet,sequence){
+ replayPacket(packet);
+ if(!Number.isSafeInteger(sequence)||sequence<packet.checkpoint.sequence||sequence>packet.sequence)throw Error("sequence outside retained history");
+ let state=clone(packet.checkpoint.state),head=packet.checkpoint.head;
+ for(const rec of packet.records){if(rec.sequence>sequence)break;state=reduce(state,rec.event);head=rec.hash}
+ return {sequence,state,head,stateHash:digest(state),historical:sequence!==packet.sequence};
+}
+module.exports={RingLedger,replayPacket,reconstructAt};

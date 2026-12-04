@@ -87,3 +87,12 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Third matched synthetic run p99: baseline warm 0.309 ms; Phoenix warm 0.347 ms; baseline fault return incl. repair 176.392 ms; Phoenix early decision 2.778 ms; baseline hang return 176.392 ms; Phoenix hang decision 0.929 ms; spare activation after detection 0.059 ms; full decision + drain 175.717 ms. Warm-path p99 did not improve on this run. Report both completion semantics and all regressions; no production latency guarantee.
 - Independent watchdog terminated/reaped hung fixture in 202 ms for configured 200 ms deadline. GENESIS: 4,396 cases per candidate, three review-eligible and four rejected; no promotion.
 - Next gates: independent security review, capability-restricted isolation, production identity/authorization, durable externally anchored evidence and broader power-loss/concurrent load qualification, browser accessibility and visual regression, private staging integration. No production connections or deployment.
+
+## 2026-12-04 — Phase VII documentation confirmation
+- Documentation-only head 939f592e1eb63ba111385f6fa186129292341a92 also passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47413491304.
+
+## 2026-12-04 — Phase VIII / PALIMPSEST V2
+- Added optional Phoenix-integrated incremental fsync WAL, validated ring restore, atomic bounded compaction, explicit legacy migration refusal, lock identity verification, fail-closed ambiguous persistence and exact anchor pinning.
+- Added externally keyed Ed25519 anchor signing/verification, domain separation, stream/sequence/freshness checks and retained historical reconstruction. No production signing key configured.
+- Added 12 tests including actual SIGKILL after durable acknowledgment and signed-anchor Phoenix recovery. Matched 150-per-backend fsync benchmark, including compaction; new wal.json artifact. CI pending at commit time. See docs/PALIMPSEST.md.
+- Limits: operator-owned local POSIX filesystem, no independent anchor service or power-loss proof, public repository, synthetic only.

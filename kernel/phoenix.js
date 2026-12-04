@@ -4,15 +4,16 @@ const {Cell}=require("./supervisor");
 const {ProcessCell}=require("./process-cell");
 const {RingLedger}=require("./ledger");
 const {CheckpointStore}=require("./checkpoint");
+const {JournalStore}=require("./wal");
 const {reduce,digest}=require("./model");
 const {POLICY,admit,validateFaults,posture}=require("./constitution");
 class Phoenix{
  #slots=[null,null,null];#spares=[];#owned=new Set();#tasks=new Set();#history=[];#historySeq=0;
  #nextId=0;#attempt=0;#store=null;#ledger=null;#ready=false;#starting=false;#closing=false;#deciding=false;
- #deadline;#startup;#capacity;#directory;#anchor;#reserve;#backend;
- constructor({deadlineMs=150,startupMs=5000,capacity=256,directory=null,expectedAnchor=null,reserve=2,backend="thread"}={}){
-  if(!["thread","process"].includes(backend)||!Number.isSafeInteger(deadlineMs)||deadlineMs<10||deadlineMs>10000||!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>30000||!Number.isSafeInteger(capacity)||capacity<1||capacity>POLICY.maxRing||!Number.isInteger(reserve)||reserve<0||reserve>2||expectedAnchor!==null&&directory===null)throw Error("invalid kernel configuration");
-  this.#deadline=deadlineMs;this.#startup=startupMs;this.#capacity=capacity;this.#directory=directory;this.#anchor=expectedAnchor;this.#reserve=reserve;this.#backend=backend;
+ #deadline;#startup;#capacity;#directory;#anchor;#reserve;#backend;#persistence;
+ constructor({deadlineMs=150,startupMs=5000,capacity=256,directory=null,expectedAnchor=null,reserve=2,backend="thread",persistence="checkpoint"}={}){
+  if(!["checkpoint","wal"].includes(persistence)||persistence==="wal"&&directory===null||!["thread","process"].includes(backend)||!Number.isSafeInteger(deadlineMs)||deadlineMs<10||deadlineMs>10000||!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>30000||!Number.isSafeInteger(capacity)||capacity<1||capacity>POLICY.maxRing||!Number.isInteger(reserve)||reserve<0||reserve>2||expectedAnchor!==null&&directory===null)throw Error("invalid kernel configuration");
+  this.#deadline=deadlineMs;this.#startup=startupMs;this.#capacity=capacity;this.#directory=directory;this.#anchor=expectedAnchor;this.#reserve=reserve;this.#backend=backend;this.#persistence=persistence;
  }
  #cell(){if(this.#owned.size>=3+this.#reserve)throw Error("cell budget exhausted");const CellType=this.#backend==="process"?ProcessCell:Cell;const c=new CellType(++this.#nextId,this.#startup);this.#owned.add(c);return {cell:c,busy:false}}
  #audit(entry){this.#history.push({sequence:++this.#historySeq,...entry});if(this.#history.length>POLICY.maxAudit)this.#history.shift()}
@@ -21,7 +22,7 @@ class Phoenix{
  async start(){
   if(this.#ready||this.#starting||this.#closing)throw Error("invalid kernel lifecycle");this.#starting=true;
   try{
-   if(this.#directory!==null)this.#store=new CheckpointStore(this.#directory,{capacity:this.#capacity,expectedAnchor:this.#anchor});
+   if(this.#directory!==null){const Store=this.#persistence==="wal"?JournalStore:CheckpointStore;this.#store=new Store(this.#directory,{capacity:this.#capacity,expectedAnchor:this.#anchor})}
    else this.#ledger=new RingLedger(this.#capacity);
    const all=Array.from({length:3+this.#reserve},()=>this.#cell());
    const results=await Promise.allSettled(all.map(x=>x.cell.boot()));
@@ -51,7 +52,7 @@ class Phoenix{
   for(const x of [...this.#spares])if(!x.cell.worker)this.#retire(x,null,"idle-exit",null);
   this.#slots.forEach((x,i)=>{if(x&&!x.busy&&!x.cell.worker)this.#retire(x,i,"idle-exit",null)});
  }
- health(){return {mode:POLICY.mode,backend:this.#backend,productionAuthority:false,ready:this.#ready&&!this.#closing&&!this.#store?.poisoned,readyVoters:this.#slots.filter(x=>x&&!x.busy&&x.cell.worker).length,activeVoters:this.#slots.filter(x=>x&&x.cell.worker).length,readySpares:this.#spares.filter(x=>x.cell.worker).length,ownedCells:this.#owned.size,maxCells:3+this.#reserve,backgroundTasks:this.#tasks.size,deciding:this.#deciding,durability:this.#store?(this.#store.poisoned?"uncertain":"checkpoint"):"memory"}}
+ health(){return {mode:POLICY.mode,backend:this.#backend,productionAuthority:false,ready:this.#ready&&!this.#closing&&!this.#store?.poisoned,readyVoters:this.#slots.filter(x=>x&&!x.busy&&x.cell.worker).length,activeVoters:this.#slots.filter(x=>x&&x.cell.worker).length,readySpares:this.#spares.filter(x=>x.cell.worker).length,ownedCells:this.#owned.size,maxCells:3+this.#reserve,backgroundTasks:this.#tasks.size,deciding:this.#deciding,durability:this.#store?(this.#store.poisoned?"uncertain":this.#persistence):"memory"}}
  snapshot(){this.#readable();return this.#store?this.#store.snapshot():this.#ledger.snapshot()}
  evidence(){this.#readable();return this.#store?this.#store.evidence():this.#ledger.export()}
  verify(){this.#readable();return this.#store?this.#store.verify():this.#ledger.verify()}
