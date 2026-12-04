@@ -33,3 +33,16 @@ This project is **public** as currently configured on GitHub. Do not commit real
 - Staging recovery drills, synthetic avatar browser automation and load baselines.
 - Policy-aware graph and source provenance.
 - Independently evaluated intelligence agents in shadow mode.
+
+## Sovereign kernel and local Observatory (V2)
+Requires Node 22. From repository root:
+```sh
+node observatory/server.js --demo
+```
+Open http://127.0.0.1:8765/observatory/ locally. The read-only loopback server runs actual trusted subprocess cells; `--thread` selects the thread backend. `--demo` runs a finite, explicitly synthetic sequence of observations, injected faults, no-quorum rejection and retries. Without it the runtime starts unobserved. The page polls actual state and clears current metrics if disconnected or paused. The original static Mission Control still works independently. No real client data, authentication, external endpoint, or production permissions. Do not expose this server beyond loopback.
+
+Run all tests:
+```sh
+node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js
+```
+See docs/PHOENIX.md, docs/HYPERVISOR.md and docs/OBSERVATORY.md for scope, measured evidence and limitations. Linux CI also builds the independent Rust qualification watchdog.

@@ -70,3 +70,13 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added restricted typed AST interpreter, seven deterministic candidate variants, independent freshness oracle, 4,396 cases, negative mutants, explicit review eligibility and no production promotion.
 - Added nine tests and CI process/AST qualification artifacts. Pending verification at commit time. See docs/HYPERVISOR.md.
 - Limits: no capability-restricted Wasm/Docker sandbox or persistent production Rust watchdog; candidate language covers one predicate, not unrestricted self-modification; no live integration, real IAM or proprietary data. Repository remains public.
+
+## 2026-12-04 — Phase VI confirmation
+- Commit fdea9b3029a56adb97828629443132404c4690bf passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47412771954 (75/75 tests). Rust watchdog terminated and reaped the CPU-bound fixture at measured 202 ms for a 200 ms deadline; completed/pass and nonzero-exit branches also passed. Six incident descriptors captured and replayed in the OS-process qualification.
+- GENESIS checked 4,396 cases per candidate: three review-eligible equivalent variants and four rejected flawed variants. Zero production promotions. Raw artifact: https://github.com/ThugLyfe02/custom-overlay/actions/runs/47412771954/artifacts/15880924702.
+- Second matched run: Phoenix fault-decision p99 1.896 ms vs baseline return-after-repair 184.633 ms; spare activation p99 0.086 ms; full drain p99 185.344 ms. Memory-only synthetic runner.
+
+## 2026-12-04 — Phase VII / Observatory and crash recovery
+- Connected a read-only local Observatory UI to the actual Phoenix kernel. Loopback-only, exact asset allowlist, host/origin validation, no commands over HTTP, security headers, explicit freshness and disconnect handling. Finite opt-in synthetic scenario runs in trusted subprocesses by default.
+- Added three HTTP integration tests and two actual abrupt process-termination recovery tests, preserving stale-lock fail-closed semantics and anchored restore. Updated README, navigation, architecture scope and CI. Pending qualification at commit time.
+- Limits: no live integration, authenticated production UI, automated browser visual checks, capability sandbox, all crash-window/power-loss guarantees or real-client data. Public-safe synthetic only.
