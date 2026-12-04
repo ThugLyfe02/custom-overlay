@@ -8,13 +8,22 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --check engine.js && node --check app.js
-      - run: node --test tests.js assurance/projection.test.js
+      - run: node --test tests.js assurance/*.test.js
       - run: node assurance/qualify.js > qualification.json
+      - run: node assurance/arena.js > arena.json
+      - name: Record evidence provenance
+        run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-qualification
-          path: qualification.json
+          path: |
+            qualification.json
+            arena.json
+            provenance.json
+            docs/ENGINEERING_LOG.md
