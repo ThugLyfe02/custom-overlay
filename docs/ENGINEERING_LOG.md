@@ -59,3 +59,14 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-04 — Phase V qualification correction
 - Initial run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47412152633 failed: 64 passed, two failed in test teardown. Temporary directories were deleted before the runtime released its writer lock, causing ENOENT; benchmark did not run.
 - Corrected fixture lifetime so the test suite removes temporary directories only after all test-level close hooks finish. No runtime lock safety checks weakened. Requalification required.
+
+## 2026-12-04 — Phase V verified matched performance
+- Commit 1f4a1ec92235851e456c07666551ec1b13e6f423 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47412332118; 66/66 tests passed.
+- Matched synthetic p99: V1 warm return 0.709 ms, Phoenix warm decision 0.317 ms; V1 fault return including repair 178.216 ms, Phoenix early quorum decision 1.861 ms; V1 hang return 178.216 ms, Phoenix hang decision 1.850 ms. Spare activation after detection 0.055 ms; full drain 184.771 ms. Thirty fault trials, six hangs, 100 warm samples. The 12 ms activation aspiration met on this runner, not total recovery or production latency.
+
+## 2026-12-04 — Phase VI / Hypervisor, Antibody, Genesis
+- Added trusted OS-process cell backend with minimal environment, versioned IPC, exit/deadline handling and bounded Phoenix allocation. Added independent Linux Rust qualification watchdog that supervises allowlisted scripts in dedicated process groups, kills deadline failures and reaps the direct child.
+- Added bounded incident catalog requiring matching synthetic decision and fault evidence, fingerprints, deduplication and six-case executable replay after process faults.
+- Added restricted typed AST interpreter, seven deterministic candidate variants, independent freshness oracle, 4,396 cases, negative mutants, explicit review eligibility and no production promotion.
+- Added nine tests and CI process/AST qualification artifacts. Pending verification at commit time. See docs/HYPERVISOR.md.
+- Limits: no capability-restricted Wasm/Docker sandbox or persistent production Rust watchdog; candidate language covers one predicate, not unrestricted self-modification; no live integration, real IAM or proprietary data. Repository remains public.

@@ -1,6 +1,7 @@
 "use strict";
 const {performance}=require("node:perf_hooks");
 const {Cell}=require("./supervisor");
+const {ProcessCell}=require("./process-cell");
 const {RingLedger}=require("./ledger");
 const {CheckpointStore}=require("./checkpoint");
 const {reduce,digest}=require("./model");
@@ -8,12 +9,12 @@ const {POLICY,admit,validateFaults,posture}=require("./constitution");
 class Phoenix{
  #slots=[null,null,null];#spares=[];#owned=new Set();#tasks=new Set();#history=[];#historySeq=0;
  #nextId=0;#attempt=0;#store=null;#ledger=null;#ready=false;#starting=false;#closing=false;#deciding=false;
- #deadline;#startup;#capacity;#directory;#anchor;#reserve;
- constructor({deadlineMs=150,startupMs=5000,capacity=256,directory=null,expectedAnchor=null,reserve=2}={}){
-  if(!Number.isSafeInteger(deadlineMs)||deadlineMs<10||deadlineMs>10000||!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>30000||!Number.isSafeInteger(capacity)||capacity<1||capacity>POLICY.maxRing||!Number.isInteger(reserve)||reserve<0||reserve>2||expectedAnchor!==null&&directory===null)throw Error("invalid kernel configuration");
-  this.#deadline=deadlineMs;this.#startup=startupMs;this.#capacity=capacity;this.#directory=directory;this.#anchor=expectedAnchor;this.#reserve=reserve;
+ #deadline;#startup;#capacity;#directory;#anchor;#reserve;#backend;
+ constructor({deadlineMs=150,startupMs=5000,capacity=256,directory=null,expectedAnchor=null,reserve=2,backend="thread"}={}){
+  if(!["thread","process"].includes(backend)||!Number.isSafeInteger(deadlineMs)||deadlineMs<10||deadlineMs>10000||!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>30000||!Number.isSafeInteger(capacity)||capacity<1||capacity>POLICY.maxRing||!Number.isInteger(reserve)||reserve<0||reserve>2||expectedAnchor!==null&&directory===null)throw Error("invalid kernel configuration");
+  this.#deadline=deadlineMs;this.#startup=startupMs;this.#capacity=capacity;this.#directory=directory;this.#anchor=expectedAnchor;this.#reserve=reserve;this.#backend=backend;
  }
- #cell(){if(this.#owned.size>=3+this.#reserve)throw Error("cell budget exhausted");const c=new Cell(++this.#nextId,this.#startup);this.#owned.add(c);return {cell:c,busy:false}}
+ #cell(){if(this.#owned.size>=3+this.#reserve)throw Error("cell budget exhausted");const CellType=this.#backend==="process"?ProcessCell:Cell;const c=new CellType(++this.#nextId,this.#startup);this.#owned.add(c);return {cell:c,busy:false}}
  #audit(entry){this.#history.push({sequence:++this.#historySeq,...entry});if(this.#history.length>POLICY.maxAudit)this.#history.shift()}
  #track(p){this.#tasks.add(p);p.then(()=>this.#tasks.delete(p),()=>this.#tasks.delete(p));return p}
  #readable(){if(!this.#ready||this.#closing||this.#store?.poisoned)throw Error("kernel unavailable; reconcile durable state if required")}
@@ -50,7 +51,7 @@ class Phoenix{
   for(const x of [...this.#spares])if(!x.cell.worker)this.#retire(x,null,"idle-exit",null);
   this.#slots.forEach((x,i)=>{if(x&&!x.busy&&!x.cell.worker)this.#retire(x,i,"idle-exit",null)});
  }
- health(){return {mode:POLICY.mode,productionAuthority:false,ready:this.#ready&&!this.#closing&&!this.#store?.poisoned,readyVoters:this.#slots.filter(x=>x&&!x.busy&&x.cell.worker).length,activeVoters:this.#slots.filter(x=>x&&x.cell.worker).length,readySpares:this.#spares.filter(x=>x.cell.worker).length,ownedCells:this.#owned.size,maxCells:3+this.#reserve,backgroundTasks:this.#tasks.size,deciding:this.#deciding,durability:this.#store?(this.#store.poisoned?"uncertain":"checkpoint"):"memory"}}
+ health(){return {mode:POLICY.mode,backend:this.#backend,productionAuthority:false,ready:this.#ready&&!this.#closing&&!this.#store?.poisoned,readyVoters:this.#slots.filter(x=>x&&!x.busy&&x.cell.worker).length,activeVoters:this.#slots.filter(x=>x&&x.cell.worker).length,readySpares:this.#spares.filter(x=>x.cell.worker).length,ownedCells:this.#owned.size,maxCells:3+this.#reserve,backgroundTasks:this.#tasks.size,deciding:this.#deciding,durability:this.#store?(this.#store.poisoned?"uncertain":"checkpoint"):"memory"}}
  snapshot(){this.#readable();return this.#store?this.#store.snapshot():this.#ledger.snapshot()}
  evidence(){this.#readable();return this.#store?this.#store.evidence():this.#ledger.export()}
  verify(){this.#readable();return this.#store?this.#store.verify():this.#ledger.verify()}

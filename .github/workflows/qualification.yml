@@ -27,6 +27,22 @@ jobs:
         run: |
           set -o pipefail
           node kernel/phoenix-report.js phoenix.json | tee phoenix-summary.md
+      - name: Build independent Linux watchdog and verify deadlines
+        run: |
+          rustc --edition=2021 -D warnings -O kernel/watchdog.rs -o "${RUNNER_TEMP}/aegis-watchdog"
+          "${RUNNER_TEMP}/aegis-watchdog" pass 3000
+          rc=0
+          "${RUNNER_TEMP}/aegis-watchdog" fail 3000 || rc=$?
+          test "$rc" -eq 70
+          rc=0
+          "${RUNNER_TEMP}/aegis-watchdog" hang 200 || rc=$?
+          test "$rc" -eq 124
+      - name: OS process regression qualification
+        run: '"${RUNNER_TEMP}/aegis-watchdog" process 20000 > process-qualification.json'
+      - name: Restricted AST differential qualification
+        run: |
+          "${RUNNER_TEMP}/aegis-watchdog" genesis 10000 > genesis.json
+          node -e "const r=require('./genesis.json');if(r.cases!==4396||r.reports.filter(x=>x.eligibleForHumanReview).length!==3||r.reports.some(x=>x.productionPromotion)||r.productionPromotion)throw Error('invalid candidate qualification');console.log('GENESIS:',r.cases,'cases;',r.reports.filter(x=>x.eligibleForHumanReview).length,'eligible for review;',r.reports.filter(x=>x.mismatches>0).length,'rejected; no production promotion');"
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
@@ -39,5 +55,7 @@ jobs:
             kernel-summary.md
             phoenix.json
             phoenix-summary.md
+            process-qualification.json
+            genesis.json
             provenance.json
             docs/ENGINEERING_LOG.md
