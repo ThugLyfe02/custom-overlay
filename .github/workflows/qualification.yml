@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check engine.js && node --check app.js
-      - run: node --test tests.js assurance/*.test.js kernel/kernel.test.js
+      - run: node --test tests.js assurance/*.test.js kernel/*.test.js
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
       - run: node kernel/qualify.js > kernel.json
@@ -22,6 +22,11 @@ jobs:
         run: |
           set -o pipefail
           node kernel/report.js kernel.json | tee kernel-summary.md
+      - run: node kernel/phoenix-qualify.js > phoenix.json
+      - name: Verify matched Phoenix evidence
+        run: |
+          set -o pipefail
+          node kernel/phoenix-report.js phoenix.json | tee phoenix-summary.md
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - uses: actions/upload-artifact@v4
@@ -32,5 +37,7 @@ jobs:
             arena.json
             kernel.json
             kernel-summary.md
+            phoenix.json
+            phoenix-summary.md
             provenance.json
             docs/ENGINEERING_LOG.md

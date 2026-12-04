@@ -44,3 +44,14 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Evidence artifact https://github.com/ThugLyfe02/custom-overlay/actions/runs/47411060756/artifacts/15881369358 contains raw benchmark and provenance; artifact retention is finite. No numerical latency claim inferred from job completion.
 - Follow-up: added checked benchmark reporting (kernel/report.js), sample-count, state-replay and quorum evidence assertions, explicit 12 ms aspiration comparison, CI step summary and exported kernel-summary.md. Next CI must confirm the report checks; timing is runner-specific.
 - Scope unchanged: synthetic, isolated trusted code; no production connection or automatic mutation.
+
+## 2026-12-04 — Phase IV measured confirmation
+- Commit 6bb55c8e385cd4be88de84ecfd895ded08edf064 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47411305927 (48 tests, zero failures).
+- Warm verified commit p99 0.573 ms; single fault end-to-end p99 175.167 ms; cold worker replacement p99 24.830 ms. The 12 ms replacement goal was not met. Small synthetic runner samples, not a production SLA.
+
+## 2026-12-04 — Phase V / PHOENIX and PALIMPSEST
+- Preserved V1 supervisor as baseline. V2 adds early two-of-three verified commit, non-voting pre-warmed reserves, bounded asynchronous retirement/replenishment, explicit no-ready-quorum, separate timing and capped audit history.
+- Added restored ring and optional single-writer fsync + rename checkpoint store; durable acknowledgment follows file and directory sync, corruption and anchor mismatch fail closed, persistence uncertainty disables writes.
+- Added constitutional admission/freshness contract and fixed cell/audit budgets; telemetry cannot authorize operations.
+- Added 18 tests and matched benchmark (100 warm, 30 injected faults, six hangs), checked CI summary and artifacts. CI pending at commit time. Activation timing excludes watchdog detection and full replenishment.
+- Limitations: synthetic Node workers share a process, local POSIX checkpoint only, stale locks require operator reconciliation, no live integration or automatic generated-code mutation. See docs/PHOENIX.md.

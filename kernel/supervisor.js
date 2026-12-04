@@ -63,4 +63,4 @@ class Supervisor{
  }
  async close(){if(this.#busy)throw Error("supervisor busy");this.#closed=true;this.#ready=false;await Promise.allSettled(this.#cells.map(c=>c.stop()))}
 }
-module.exports={Supervisor};
+module.exports={Supervisor,Cell};

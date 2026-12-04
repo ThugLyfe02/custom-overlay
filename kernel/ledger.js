@@ -17,6 +17,11 @@ function replayPacket(packet){
 class RingLedger{
  #capacity;#state;#head=GENESIS;#records=[];#checkpoint;
  constructor(capacity=256){if(!Number.isSafeInteger(capacity)||capacity<1||capacity>10000)throw Error("invalid capacity");this.#capacity=capacity;this.#state=initial();this.#checkpoint={sequence:0,head:GENESIS,state:initial(),stateHash:digest(initial())}}
+ static restore(packet){
+  const verified=replayPacket(packet),l=new RingLedger(packet.capacity);
+  l.#state=clone(verified);l.#head=packet.head;l.#records=clone(packet.records);l.#checkpoint=clone(packet.checkpoint);
+  return l;
+ }
  snapshot(){return clone(this.#state)}
  append(raw,verifiedHash){const e=normalize(raw),next=reduce(this.#state,e),stateHash=digest(next);if(verifiedHash!==stateHash)throw Error("candidate hash mismatch");const rec={sequence:next.sequence,previous:this.#head,event:e,stateHash,hash:recordHash(this.#head,e,stateHash,next.sequence)};
  if(this.#records.length===this.#capacity){const oldest=this.#records[0],state=reduce(this.#checkpoint.state,oldest.event);if(digest(state)!==oldest.stateHash||oldest.previous!==this.#checkpoint.head||oldest.hash!==recordHash(oldest.previous,oldest.event,oldest.stateHash,oldest.sequence))throw Error("checkpoint advance integrity mismatch");this.#checkpoint={sequence:oldest.sequence,head:oldest.hash,state,stateHash:oldest.stateHash};this.#records.shift()}
