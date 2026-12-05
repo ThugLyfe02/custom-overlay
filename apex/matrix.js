@@ -17,6 +17,7 @@ class ApexMatrix{
  }
  #now(){const n=this.#clock();if(!integer(n)||n<this.#last)throw Error("matrix clock regressed");this.#last=n;return n}
  #scope(raw){const s=scope(raw);let actual;try{actual=scope(this.#authorize(s.session,"apex-read"))}catch{throw Error("scope denied")}if(!s.optIn||scopeKey(s)!==scopeKey(actual))throw Error("scope denied");return s}
+ usesRelease(authority){return this.#release===authority&&authority!==null}
  dependencies(capability){if(!Object.hasOwn(POLICY,capability))throw Error("capability denied");return POLICY[capability].map(id=>({id,version:this.#versions.get(id)}))}
  // Trusted local control plane only; never exposed over HTTP.
  advance(dependency,version){
