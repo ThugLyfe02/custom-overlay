@@ -129,3 +129,10 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added PHANTOM opt-in coarse context calibration with held-out lower confidence bound, bounded pure speculation, exact scope/input/epoch/model/skill binding, TTL, one-time release, explicit misses and consent invalidation. No raw keystrokes, screen or cursor telemetry.
 - Added 14 tests and integrated synthetic benchmark, rsi.json in qualification manifest. CI pending at commit time. See docs/COGNITIVE-EVOLUTION.md.
 - No actual LLM/LoRA training, automatic code/UI mutation, production IAM, real data, user behavior capture, independently verified commercial prediction or production authority. Public repository.
+
+## 2026-12-05 — Phase XI qualification confirmation
+- Commit 45c24d3536f228d64bfcd26710d095533af93e77 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47506646794: 122 tests, zero failures; 2,048 held-out tasks graded, one micro-skill review-eligible, 80 synthetic cache hits / 20 abstention misses, graph revocation verified.
+
+## 2026-12-05 — Phase XI-B / Evidence-bound cognitive lab
+- Added experience-derived proposal eligibility, report-digest-bound shadow review and automatic approval invalidation on changed corpus. Training-only intent selection before holdout, internally fitted model identity, fail-closed missing session scope. Added four intelligence tests and one HTTP test.
+- Added local opt-in cognitive lab connected to actual qualification, separate graph before/after revocation, calibrated predictions, measured direct/cache/precompute timings and honest unmeasured metrics. Chrome integration and screenshot added to manifest. No production authority. CI pending.

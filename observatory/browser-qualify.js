@@ -12,7 +12,7 @@ async function main(){
  const binary=process.env.CHROME_BIN;if(!binary)throw Error("CHROME_BIN must point to the installed CI Chromium/Chrome");
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-browser-"));let app,child,ws,exit;
  try{
-  app=await start({port:0,backend:"thread"});
+  app=await start({port:0,backend:"thread",cognitive:true});
   for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
   child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
   exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
@@ -40,12 +40,22 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   await c.evaluate('document.getElementById("pause").click()');
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"resume updates");
+  await c.call("Page.navigate",{url:app.origin+"/cognition/"});
+  await until(()=>c.evaluate('document.getElementById("cog-status")?.textContent==="COMPLETE"&&!document.getElementById("cog-report")?.hidden'),"cognitive report");
+  assert.equal(await c.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  assert.equal(await c.evaluate('document.getElementById("hits").textContent'),"80");
+  assert.equal(await c.evaluate('document.getElementById("skill-list").children.length'),3);
+  await c.call("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await until(()=>c.evaluate('innerWidth===1440&&document.documentElement.scrollWidth<=innerWidth'),"cognition desktop");
+  fs.writeFileSync("cognition-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.call("Page.navigate",{url:app.origin+"/observatory/"});
+  await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"return to observatory");
   await app.close();app=null;
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="CONNECTION LOST"'),"disconnect handling");
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception"],screenshots:["browser-desktop.png","browser-mobile.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{ws?.close();if(app)await app.close();if(child&&child.exitCode===null&&child.signalCode===null){child.kill("SIGTERM");await Promise.race([exit,delay(2000)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([exit,delay(2000)])}}fs.rmSync(profile,{recursive:true,force:true})}

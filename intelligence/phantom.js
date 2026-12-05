@@ -1,6 +1,7 @@
 "use strict";
 const {performance}=require("node:perf_hooks"),{id,integer,strict,digest,scope,scopeKey}=require("./scope"),{input,compileSkill}=require("./neshama");
 const INTENTS=Object.freeze(["readiness","evidence-gaps","freshness"]);
+const FITTED=new WeakSet();
 const CONTEXTS=new Set(["map-opened","deal-opened","review-opened","dashboard-opened"]);
 function transition(x){
  if(!strict(x,["id","context","intent"])||!id(x.id)||!CONTEXTS.has(x.context)||!INTENTS.includes(x.intent))throw Error("invalid coarse workflow transition");
@@ -17,12 +18,13 @@ function fit(training,holdout,{minSamples=50,threshold=.85}={}){
   for(const x of rows)counts[x.intent]++;
   const ranked=INTENTS.slice().sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b));
   const checks=test.filter(x=>x.context===context);
-  const predictions=ranked.map(intent=>{const successes=checks.filter(x=>x.intent===intent).length,lower=wilson(successes,checks.length);return {intent,trainingCount:counts[intent],samples:checks.length,successes,empiricalPrecision:checks.length?successes/checks.length:null,lower95:lower,eligible:counts[intent]>0&&checks.length>=minSamples&&lower>=threshold}});
+  const predictions=ranked.map((intent,index)=>{const successes=checks.filter(x=>x.intent===intent).length,lower=wilson(successes,checks.length);return {intent,trainingCount:counts[intent],samples:checks.length,successes,empiricalPrecision:checks.length?successes/checks.length:null,lower95:lower,eligible:index===0&&counts[intent]>0&&checks.length>=minSamples&&lower>=threshold}});
   result[context]=predictions;
  }
  // Only calibrated single-next-intent predictions are eligible; cannot honestly
  // assign >85% probability to three mutually exclusive outcomes.
- return Object.freeze({version:digest({train,test,minSamples,threshold}),threshold,minSamples,predict(context){if(!CONTEXTS.has(context))throw Error("unknown workflow context");return structuredClone(result[context].filter(x=>x.eligible).slice(0,3))},report(){return structuredClone(result)}});
+ const model=Object.freeze({version:digest({train,test,minSamples,threshold}),threshold,minSamples,predict(context){if(!CONTEXTS.has(context))throw Error("unknown workflow context");return structuredClone(result[context].filter(x=>x.eligible).slice(0,3))},report(){return structuredClone(result)}});
+ FITTED.add(model);return model;
 }
 const SKILL_VERSION=compileSkill("fused-v1").version;
 function pure(intent,raw){
@@ -35,12 +37,13 @@ function pure(intent,raw){
 class Phantom{
  #model;#currentScope;#epoch;#cache=new Map();#max;#ttl;#clock;#last=0;#budget;#counts={prepared:0,hits:0,misses:0,invalidations:0,abstentions:0,budgetRejected:0};
  constructor({model,currentScope,graphEpoch,maxEntries=64,ttlMs=2000,maxComputations=256,clock=()=>performance.now()}){
-  if(!model||typeof model.predict!=="function"||!id(model.version?.slice(0,80))||typeof currentScope!=="function"||typeof graphEpoch!=="function"||!integer(maxEntries)||maxEntries<1||maxEntries>512||!integer(ttlMs)||ttlMs<1||ttlMs>10000||!integer(maxComputations)||maxComputations<1||maxComputations>4096||typeof clock!=="function")throw Error("invalid shadow configuration");
+  if(!FITTED.has(model)||typeof currentScope!=="function"||typeof graphEpoch!=="function"||!integer(maxEntries)||maxEntries<1||maxEntries>512||!integer(ttlMs)||ttlMs<1||ttlMs>10000||!integer(maxComputations)||maxComputations<1||maxComputations>4096||typeof clock!=="function")throw Error("invalid shadow configuration");
   this.#model=model;this.#currentScope=currentScope;this.#epoch=graphEpoch;this.#max=maxEntries;this.#ttl=ttlMs;this.#clock=clock;this.#budget=maxComputations;
  }
  #now(){const now=this.#clock();if(!Number.isFinite(now)||now<0||now<this.#last)throw Error("invalid monotonic clock");this.#last=now;return now}
  #trusted(requested){
-  const s=scope(requested),actual=scope(this.#currentScope(s.session));
+  const s=scope(requested);let actual;
+  try{actual=scope(this.#currentScope(s.session))}catch{return null}
   return s.optIn&&actual.optIn&&scopeKey(s)===scopeKey(actual)?actual:null;
  }
  #key(s,intent,x,epoch){return digest({scope:scopeKey(s),intent,input:digest(x),epoch,model:this.#model.version,skill:SKILL_VERSION})}

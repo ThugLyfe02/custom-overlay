@@ -77,6 +77,11 @@ class Evaluator{
   }}finally{this.#active=null}
  }
  async close(){this.#closed=true;while(this.#active)await this.#active}
+ proposal(){
+  const staged=this.#records.filter(x=>x.dispatches===CHECKS.length);
+  if(staged.length<32||staged.some(x=>!x.correct))return {status:"INSUFFICIENT_EVIDENCE",samples:staged.length,productionPromotion:false};
+  return {status:"QUALIFY_CANDIDATE",variant:"fused-v1",samples:staged.length,traceDigest:digest(staged),productionPromotion:false};
+ }
  summary(){
   const n=this.#records.length,correct=this.#records.filter(x=>x.correct).length;
   const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
@@ -96,13 +101,16 @@ class ShadowSkills{
  register({training,holdout,variant}){
   const report=qualify({training,holdout,variant});
   if(this.#reports.size>=8&&!this.#reports.has(report.skillVersion))throw Error("skill registry capacity");
-  this.#reports.set(report.skillVersion,structuredClone(report));
-  return structuredClone(report);
+  const bound={...report,reportDigest:digest(report)};
+  const previous=this.#reports.get(report.skillVersion);
+  if(previous&&previous.reportDigest!==bound.reportDigest)this.#skills.delete(report.skillVersion);
+  this.#reports.set(report.skillVersion,structuredClone(bound));
+  return structuredClone(bound);
  }
- approve(version,{reviewer,decision}){
+ approve(version,{reviewer,decision,reportDigest}){
   const r=this.#reports.get(version);
-  if(!id(reviewer)||decision!=="SHADOW_ONLY"||!r?.eligibleForHumanReview)throw Error("candidate not eligible for shadow review");
-  this.#skills.set(version,compileSkill(r.variant));return {version,reviewer,mode:"synthetic-shadow",productionPromotion:false};
+  if(!id(reviewer)||decision!=="SHADOW_ONLY"||!r?.eligibleForHumanReview||reportDigest!==r.reportDigest)throw Error("candidate not eligible for shadow review");
+  this.#skills.set(version,compileSkill(r.variant));return {version,reviewer,reportDigest,mode:"synthetic-shadow",productionPromotion:false};
  }
  execute(version,raw){const skill=this.#skills.get(version);if(!skill)throw Error("unapproved shadow skill");return skill.execute(raw)}
  revoke(version){return this.#skills.delete(version)}

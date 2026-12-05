@@ -12,7 +12,10 @@ const assets=new Map([
  ["/observatory/",["observatory/index.html","text/html; charset=utf-8"]],
  ["/observatory/index.html",["observatory/index.html","text/html; charset=utf-8"]],
  ["/observatory/console.css",["observatory/console.css","text/css; charset=utf-8"]],
- ["/observatory/console.js",["observatory/console.js","text/javascript; charset=utf-8"]]
+ ["/observatory/console.js",["observatory/console.js","text/javascript; charset=utf-8"]],
+ ["/cognition/",["observatory/cognition.html","text/html; charset=utf-8"]],
+ ["/cognition/cognition.js",["observatory/cognition.js","text/javascript; charset=utf-8"]],
+ ["/cognition/cognition.css",["observatory/cognition.css","text/css; charset=utf-8"]]
 ]);
 const SECURITY=Object.freeze({
  "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -22,10 +25,12 @@ function send(req,res,code,type,body,extra={}){
  const data=Buffer.isBuffer(body)?body:Buffer.from(body);
  res.writeHead(code,{...SECURITY,...extra,"Content-Type":type,"Content-Length":data.length});res.end(req.method==="HEAD"?undefined:data);
 }
-async function start({port=8765,backend="process",demo=false}={}){
- if(!Number.isInteger(port)||port<0||port>65535||typeof demo!=="boolean")throw Error("invalid observatory options");
+async function start({port=8765,backend="process",demo=false,cognitive=false}={}){
+ if(!Number.isInteger(port)||port<0||port>65535||typeof demo!=="boolean"||typeof cognitive!=="boolean")throw Error("invalid observatory options");
  const files=new Map([...assets].map(([url,[file,type]])=>[url,{type,data:fs.readFileSync(path.join(ROOT,file))}]));
  const runtime=await new Phoenix({backend}).start();
+ let cognitiveReport=null,cognitiveStatus=cognitive?"RUNNING":"DISABLED";
+ const cognitiveTask=cognitive?require("../intelligence/qualify").qualify().then(report=>{cognitiveReport=report;cognitiveStatus="COMPLETE"},()=>{cognitiveStatus="FAILED"}):Promise.resolve();
  let origin=null,closing=false,demoStatus=demo?"queued":"disabled",demoTask=null,closeTask=null;
  const view=()=>{
   const health=runtime.health(),asOf=Date.now(),audit=runtime.audit().slice(-48);
@@ -41,6 +46,9 @@ async function start({port=8765,backend="process",demo=false}={}){
   if(req.url==="/api/observatory/v1"){
    try{return send(req,res,200,"application/json; charset=utf-8",JSON.stringify(view()))}
    catch{return plain(503,"Observation unavailable")}
+  }
+  if(req.url==="/api/observatory/v1/cognition"){
+   return send(req,res,200,"application/json; charset=utf-8",JSON.stringify({format:1,mode:"synthetic-cognition",status:cognitiveStatus,report:cognitiveReport,productionAuthority:false}));
   }
   const historyMatch=/^\/api\/observatory\/v1\/history\/(0|[1-9][0-9]{0,15})$/.exec(req.url);
   if(historyMatch){
@@ -77,12 +85,12 @@ async function start({port=8765,backend="process",demo=false}={}){
   }catch{demoStatus="failed"}
  }
  if(demo)demoTask=play();
- const close=()=>closeTask??=(async()=>{closing=true;await new Promise(resolve=>{srv.close(resolve);srv.closeAllConnections?.()});await demoTask;await runtime.close()})();
+ const close=()=>closeTask??=(async()=>{closing=true;await new Promise(resolve=>{srv.close(resolve);srv.closeAllConnections?.()});await demoTask;await cognitiveTask;await runtime.close()})();
  return {origin,runtime,close};
 }
 if(require.main===module){
- const args=new Set(process.argv.slice(2));if([...args].some(x=>!["--demo","--thread"].includes(x))){console.error("usage: node observatory/server.js [--demo] [--thread]");process.exitCode=64}
- else start({backend:args.has("--thread")?"thread":"process",demo:args.has("--demo")}).then(app=>{
+ const args=new Set(process.argv.slice(2));if([...args].some(x=>!["--demo","--thread","--cognitive"].includes(x))){console.error("usage: node observatory/server.js [--demo] [--thread] [--cognitive]");process.exitCode=64}
+ else start({backend:args.has("--thread")?"thread":"process",demo:args.has("--demo"),cognitive:args.has("--cognitive")}).then(app=>{
   console.log("Mav Sovereign Overlay | SYNTHETIC ONLY | "+app.origin+"/observatory/");
   const stop=()=>app.close().catch(e=>{console.error(e);process.exitCode=1});
   process.once("SIGINT",stop);process.once("SIGTERM",stop);
