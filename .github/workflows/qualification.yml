@@ -56,6 +56,8 @@ jobs:
           node observatory/browser-qualify.js > browser.json
       - name: Cognitive evolution qualification
         run: node intelligence/qualify.js > rsi.json
+      - name: Compounding intelligence qualification
+        run: node intelligence/compounding-qualify.js > compounding.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -76,6 +78,7 @@ jobs:
             wasm.json
             scheduler.json
             rsi.json
+            compounding.json
             browser.json
             browser-desktop.png
             browser-mobile.png

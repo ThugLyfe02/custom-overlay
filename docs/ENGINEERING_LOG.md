@@ -152,3 +152,12 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Confirmed cognitive benchmark: 2,048 independently graded held-out tasks, one review-eligible micro-skill, two flawed variants rejected, 80 synthetic single-intent cache hits / 20 abstention misses; graph revocation verified. Three-horizon pure-release assertions and invalidation checks passed. No actual user intent, token savings, satisfaction or production latency claims.
 - Raw evidence: https://github.com/ThugLyfe02/custom-overlay/actions/runs/47507202155/artifacts/15927027378 (archive SHA-256 17e142749da448d1a90a468c656a2a44b155143d28ff74fd47e8a481f1764736; finite retention). 18-file manifest verified with ephemeral CI key, not an independent release signature. Artifact includes rsi.json and cognition-desktop.png.
 - Remaining gates: real permission-aware data ingestion, authenticated scope/reviewer authority, independent outcome datasets, durable graph and evidence storage, isolated actual model/LoRA training and promotion, representative opted-in human workflow calibration, resource/latency comparison and private staging. No production authority or autonomous UI/code mutation. Repository remains public.
+
+## 2026-12-05 — Phase XI documentation confirmation
+- Documentation head b3ae529f19a5cca00d765598fad1cfca750e10d4 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47507324781.
+
+## 2026-12-05 — Phase XII / Compounding intelligence
+- Added scope-checked, strictly typed synthetic evidence ingestion, exact dependency revisions/digests, source lineage deduplication, contradiction detection, expiry/revocation cascade and prioritized missing-evidence questions.
+- Added closed typed SYNAPSE DAG compiler with common subexpression elimination; explicit metacognitive routing; skill lifecycle expiry, quarantine and retirement; matched dividend accounting with overhead, no fabricated tokens/cost; bounded counterfactual memory.
+- Added 15 regression tests and integrated 1,024-case matched composition scenario with contradiction and invalidation assertions; compounding.json bound to qualification manifest. Pending CI at commit time. See docs/COMPOUNDING.md.
+- Limits: synthetic local in-memory registry, source IDs not independent authenticated sources, trusted scope/reviewer callbacks, fixed pure operations, no external retrieval or real model training, no release authority.
