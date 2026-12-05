@@ -49,6 +49,8 @@ function inspectMission(){
 $("conv-select").addEventListener("change",inspectMission);
 function renderConvergence(c){
  if(c?.mode!=="synthetic-convergence-qualification"||c.productionAuthority!==false||!Array.isArray(c.missions))throw Error("invalid convergence evidence");
+ const v=c.continuity;if(!v||!v.controlRecovered)throw Error("missing continuity evidence");
+ put("continuity-reuse",String(v.restartReuse.results));put("continuity-budget",v.spent+" / "+v.budget);put("continuity-states",String(v.disclosure.reference.states));put("continuity-mutants",String(v.disclosure.mutants.filter(x=>x.killed).length));put("continuity-compute",String(v.restartReuse.newComputations));put("continuity-recall",v.recall.revokedReleaseDenied?"DENIED":"UNVERIFIED");put("continuity-transitions",String(v.disclosure.reference.checks));
  missionEvidence=c.missions;put("conv-events",String(c.flightEvents));put("conv-recovered",c.releaseRecovered&&c.flightRecovered?"VERIFIED":"UNVERIFIED");put("conv-repeat",String(c.repeatComputations));put("conv-revoke",c.revoked);
  const root=$("conv-missions"),select=$("conv-select");root.replaceChildren();select.replaceChildren(el("option","Select mission"));select.firstChild.value="";
  for(const [i,m] of c.missions.entries()){const row=el("div",undefined,"skill-row");row.append(el("strong","Mission "+(i+1)),el("span",m.receipts+" verified receipts · "+m.findings.length+" findings"),el("b",m.status));root.append(row);const option=el("option","Mission "+(i+1)+" — "+m.status);option.value=String(i);select.append(option)}

@@ -16,15 +16,34 @@ function verifyPackage(report,{pins=null}={}){
   assert.equal(canonicalDigest(report.publicKeys),canonicalDigest(pins.publicKeys),"external key pins mismatch");
   assert.deepEqual(report.anchor,pins.flightAnchor,"external flight anchor mismatch");
   assert.deepEqual(report.releaseAnchor,pins.releaseAnchor,"external release anchor mismatch");
+  if(pins.controlAnchor)assert.deepEqual({sequence:report.controlBefore.sequence,head:report.controlBefore.head},pins.controlAnchor,"external control anchor mismatch");
+  if(pins.restartFlightAnchor)assert.deepEqual(report.restartFlightAnchor,pins.restartFlightAnchor,"external restart flight anchor mismatch");
  }
  const s=scope(report.scope),scopeDigest=scopeKey(s),keys=pins?.publicKeys??report.publicKeys,tribunal=new Tribunal({reviewers:keys.reviewers.map(k=>({id:k.id,publicKey:k.pem}))}),release=new ReleaseAuthority(tribunal);
  const releaseEvents=chain(report.releaseLog,report.releaseAnchor,tribunal.policyDigest());
  for(const row of report.releaseLog){const {action,args}=row.event;assert.ok(["propose","review","activate","revoke"].includes(action));release[action](...args)}
  const flightEvents=chain(report.flightLog,report.anchor),gateway=new SnapshotGateway({providers:[{id:"fixture-provider",publicKey:keys.provider,capabilities:describe().map(x=>x.capability)}],authorize:()=>s});
  assert.equal(report.evidence.length,3);assert.equal(report.missions.length,3);
+ const allEvidence=report.restartEvidence?[...report.evidence,report.restartEvidence]:report.evidence;
+ const fullFlight=report.restartEvidence?report.restartFlightLog:report.flightLog;
+ let recoveredReceipts=0,controlEvents=0;
+ if(report.restartEvidence){
+  chain(fullFlight,report.restartFlightAnchor);assert.equal(fullFlight.length,report.flightLog.length+8);assert.deepEqual(fullFlight.slice(0,report.flightLog.length),report.flightLog);
+  controlEvents=chain(report.controlLog,{sequence:report.controlBefore.sequence,head:report.controlBefore.head});
+  assert.equal(report.controlLog.filter(x=>x.event.type==="CHARGE").length,report.controlBefore.spent);
+  assert.equal(report.controlAfter.spent,report.controlBefore.spent);
+  assert.equal(report.restartReuse.newComputations,0);assert.equal(report.restartReuse.results,6);
+  const cached=new Map(report.controlLog.filter(x=>x.event.type==="CACHE").map(x=>[x.event.receipt,x.event]));
+  const previous=new Map(report.evidence.flatMap(e=>e.steps.map(s=>[canonicalDigest([s.node,s.receipt.data.input]),s.receipt])).map(([k,v])=>[k,v]));
+  for(const s of report.restartEvidence.steps){
+   const candidates=report.evidence.flatMap(e=>e.steps).filter(p=>p.node===s.node&&canonicalDigest(p.receipt.data.input)===canonicalDigest(s.receipt.data.input));
+   assert.ok(candidates.some(p=>cached.has(vaultDigest(p.receipt))&&canonicalDigest(p.receipt.data.result)===canonicalDigest(s.receipt.data.result)&&p.receipt.data.proof.payload.expiresAt===s.receipt.data.proof.payload.expiresAt));
+   assert.equal(s.receipt.data.reused,true);recoveredReceipts++;
+  }
+ }
  let receipts=0,dossiers=0,snapshots=0;
- for(const [i,item] of report.evidence.entries()){
-  const {dossier,proof,...data}=item.dossier;assert.equal(canonicalDigest(item.dossier),canonicalDigest(report.missions[i]));assert.equal(item.plan.kind,"experiment");assert.equal(vaultDigest(item.plan),data.plan);assert.equal(item.plan.data.scopeDigest,scopeDigest);
+ for(const [i,item] of allEvidence.entries()){
+  const {dossier,proof,...data}=item.dossier;assert.equal(canonicalDigest(item.dossier),canonicalDigest(i<3?report.missions[i]:report.restartEvidence.dossier));assert.equal(item.plan.kind,"experiment");assert.equal(vaultDigest(item.plan),data.plan);assert.equal(item.plan.data.scopeDigest,scopeDigest);
   const plan=item.plan.data.plan,now=proof.payload.issuedAt,releaseAsset=release.current("finance.stress",now);
   assert.equal(data.mission,canonicalDigest([scopeDigest,plan.id]));assert.equal(data.receipts.length,6);assert.equal(item.steps.length,6);
   const nodeIds=new Set(),deps=new Map(),results=new Map(),findings=[];
@@ -51,11 +70,11 @@ function verifyPackage(report,{pins=null}={}){
   assert.equal(canonicalDigest(results.get("operations").input),canonicalDigest({tasks}));assert.equal(v("operations").externalActions,0);assert.equal(v("operations").approvalRequired,true);
   assert.equal(verifyProof(proof,{publicKey:keys.proof,now,capability:"mission.convergence",scopeDigest,input:plan,result:data,dependencies:[...deps.values()],releaseAsset}).verified,true);
   assert.equal(vaultDigest({format:1,mode:"synthetic-only",kind:"receipt",data:{...data,proof}}),dossier);
-  const events=report.flightLog.filter(row=>row.event.mission===data.mission).map(row=>row.event);assert.equal(events.length,8);assert.equal(events[0].type,"START");assert.equal(events[0].plan,data.plan);assert.equal(events[0].scopeDigest,scopeDigest);assert.equal(events.at(-1).dossier,dossier);assert.equal(events.at(-1).status,data.status);
+  const events=fullFlight.filter(row=>row.event.mission===data.mission).map(row=>row.event);assert.equal(events.length,8);assert.equal(events[0].type,"START");assert.equal(events[0].plan,data.plan);assert.equal(events[0].scopeDigest,scopeDigest);assert.equal(events.at(-1).dossier,dossier);assert.equal(events.at(-1).status,data.status);
   for(const r of data.receipts)assert.ok(events.some(e=>e.type==="STEP"&&e.node===r.node&&e.receipt===r.receipt&&e.status==="RESULT"));
   dossiers++;
  }
- return {mode:"synthetic-convergence-independent-replay",dossiers,receipts,snapshots,flightEvents,releaseEvents,verified:true,productionAuthority:false,trust:pins?"Externally supplied key and anchor pins":"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
+ return {mode:"synthetic-convergence-independent-replay",dossiers:3,receipts:receipts-recoveredReceipts,snapshots:snapshots-(recoveredReceipts?5:0),flightEvents,releaseEvents,recoveredDossiers:dossiers-3,recoveredReceipts,controlEvents,verified:true,productionAuthority:false,trust:pins?"Externally supplied key and anchor pins":"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
 }
-if(require.main===module){const report=verifyPackage(JSON.parse(fs.readFileSync(process.argv[2]||"convergence.json","utf8")),{pins:process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],"utf8")):null});console.error("CONVERGENCE REPLAY: "+report.dossiers+" dossiers, "+report.receipts+" receipts, "+report.snapshots+" signed snapshots, "+report.flightEvents+" flight events");console.log(JSON.stringify(report,null,2))}
+if(require.main===module){const report=verifyPackage(JSON.parse(fs.readFileSync(process.argv[2]||"convergence.json","utf8")),{pins:process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],"utf8")):null});console.error("CONVERGENCE REPLAY: "+report.dossiers+" dossiers, "+report.receipts+" receipts, "+report.snapshots+" signed snapshots, "+report.flightEvents+" flight events; "+report.recoveredReceipts+" recovered receipts; "+report.controlEvents+" control events");console.log(JSON.stringify(report,null,2))}
 module.exports={verifyPackage};

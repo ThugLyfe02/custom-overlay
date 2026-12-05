@@ -294,3 +294,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVII-D / verified persistent reuse
 - de2e403bb0e30970a774691ca4a3a5d5b8e80040 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581932026 (222 tests, 29-file manifest, 18 reachable states / 486 transitions, four disclosure mutants rejected).
 - Added pinned matrix signer and persistent verified cache receipt index, exact scoped identity and original expiry, recovery proof checks and corrupt-cache abstention. Connected additional post-restart mission to demonstrate six recovered pod results and no new cold computation. Two new tests. Pending CI. Local bounded storage, not distributed cache.
+
+## 2026-12-05 — Phase XVII-E / continuity evidence and Observatory
+- 4801aad8e27c6550a96385ca6b73082b0385ac7b passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47582025458 (225 tests, 29-file manifest).
+- Exported full recovered mission evidence and extended flight/control histories; separate verifier checks the original signed cache receipt, expiry and replayed result plus complete fourth dossier. Added actual continuity and disclosure qualification metrics to the existing Observatory with Chrome checks. Pending CI. No public raw evidence endpoint or live authorization.

@@ -67,6 +67,10 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("apex-release").textContent'),"VERIFIED");
   assert.equal(await c.evaluate('document.getElementById("conv-events").textContent'),"24");
   assert.equal(await c.evaluate('document.getElementById("conv-revoke").textContent'),"ABSTAIN");
+  assert.equal(await c.evaluate('document.getElementById("continuity-reuse").textContent'),"6");
+  assert.equal(await c.evaluate('document.getElementById("continuity-compute").textContent'),"0");
+  assert.equal(await c.evaluate('document.getElementById("continuity-states").textContent'),"18");
+  assert.equal(await c.evaluate('document.getElementById("continuity-recall").textContent'),"DENIED");
   assert.equal(await c.evaluate('document.getElementById("conv-missions").children.length'),3);
   assert.ok(await c.evaluate('document.getElementById("conv-detail").textContent.includes("IDENTITY_UNRESOLVED")'));
   await c.evaluate('(()=>{const s=document.getElementById("conv-select");s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));return true})()');
