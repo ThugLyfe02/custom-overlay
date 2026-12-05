@@ -28,5 +28,47 @@
   return SERVICES.map(service=>{const x=a.state.services[service],y=b.state.services[service];if(!x||!y)throw Error("missing service");return {service,before:{status:x.status,version:x.sourceVersion,evidence:x.evidence??null},after:{status:y.status,version:y.sourceVersion,evidence:y.evidence??null},changed:x.status!==y.status||x.sourceVersion!==y.sourceVersion||x.evidence!==y.evidence||x.observedAt!==y.observedAt}});
  }
  function graph(snapshot){if(!snapshot?.health||!Array.isArray(snapshot.audit))throw Error("invalid telemetry");const h=snapshot.health;return {voters:h.readyVoters,reserves:h.readySpares,deciding:h.deciding===true,events:snapshot.audit.slice(-8).map(e=>({auditSequence:e.auditSequence??e.sequence,type:e.type,status:e.status??e.reason??(e.accepted===true?"verified":e.accepted===false?"rejected":"recorded"),attempt:e.attempt??null})),faults:snapshot.audit.filter(e=>e.type==="cell-fault").length,repairs:snapshot.audit.filter(e=>e.type==="replenished").length}}
- return Object.freeze({SERVICES,parseCommand,scenario,challenge,diff,graph});
+ const ZERO="0".repeat(64),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ function canonical(x,depth=0){
+  if(depth>16)throw Error("artifact depth");
+  if(x===null||typeof x==="boolean"||typeof x==="string")return x;
+  if(typeof x==="number"&&Number.isFinite(x))return x;
+  if(Array.isArray(x)){if(x.length>64)throw Error("artifact array budget");return x.map(v=>canonical(v,depth+1))}
+  if(!x||typeof x!=="object"||Object.getPrototypeOf(x)!==Object.prototype||Object.keys(x).length>32)throw Error("invalid artifact object");
+  return Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k],depth+1)]));
+ }
+ const stable=x=>JSON.stringify(canonical(x));
+ async function hash(x){
+  const bytes=new TextEncoder().encode("mav-hud-branch/v1\n"+stable(x));
+  if(bytes.length>65536)throw Error("artifact byte budget");
+  return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+ }
+ function artifact(result){
+  if(result?.productionAuthority!==false||result.baseline?.name!=="base"||!["adverse","severe"].includes(result.candidate?.name)||result.baseline.productionAuthority!==false||result.candidate.productionAuthority!==false)throw Error("invalid scenario artifact");
+  const {baseline,candidate,findings}=result;
+  if(!Array.isArray(findings)||findings.length!==3||baseline.series?.length!==13||candidate.series?.length!==13||baseline.summary?.paths!==4096||candidate.summary?.paths!==4096)throw Error("invalid scenario evidence");
+  return canonical({baseline,candidate,findings,productionAuthority:false});
+ }
+ async function appendBranch(history,result,parent=null){
+  if(!Array.isArray(history)||history.length>=8||parent!==null&&(!bounded(parent,1,history.length)))throw Error("invalid branch parent or budget");
+  const body={sequence:history.length+1,previous:history.at(-1)?.hash??ZERO,parent,artifact:artifact(result)};
+  return {...body,hash:await hash(body)};
+ }
+ async function verifyJournal(history,{recompute=false}={}){
+  if(!Array.isArray(history)||history.length<1||history.length>8||typeof recompute!=="boolean")throw Error("invalid branch history");
+  let previous=ZERO;
+  for(let i=0;i<history.length;i++){
+   const item=history[i];if(!item||Object.keys(item).length!==5||!H(item.hash)||item.sequence!==i+1||item.previous!==previous||item.parent!==null&&!bounded(item.parent,1,i))throw Error("invalid branch linkage");
+   const body={sequence:item.sequence,previous:item.previous,parent:item.parent,artifact:artifact(item.artifact)};
+   if(await hash(body)!==item.hash)throw Error("branch digest mismatch");
+   if(recompute){const baseline=scenario("base"),candidate=scenario(body.artifact.candidate.name),expected=artifact({baseline,candidate,findings:challenge(baseline,candidate),productionAuthority:false});if(stable(expected)!==stable(body.artifact))throw Error("branch numerical replay mismatch")}
+   previous=item.hash;
+  }
+  return {branches:history.length,head:previous,verified:true,productionAuthority:false};
+ }
+ function branchDiff(a,b){
+  const x=artifact(a).candidate.summary,y=artifact(b).candidate.summary;
+  return {median:y.p50-x.p50,p05:y.p05-x.p05,lossPercentagePoints:(y.lossFrequency-x.lossFrequency)*100};
+ }
+ return Object.freeze({SERVICES,parseCommand,scenario,challenge,diff,graph,appendBranch,verifyJournal,branchDiff});
 });

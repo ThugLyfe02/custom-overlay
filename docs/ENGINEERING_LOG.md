@@ -354,3 +354,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## 2026-12-05 — Phase XX-B / HUD browser qualification
 - Added real Chrome checks for registered X-ray, live observed telemetry, renderer status, verified time diff, unsupported command refusal, actual worker stress branches, local draft tray, branch selection, close/cleanup and mobile bounds. Three screenshots in signed ephemeral manifest. Added comparison fetch deadline. Pending CI. No speech capture in headless CI or hardware GPU certification.
+
+## 2026-12-05 — Phase XX-C / verifiable scenario branches
+- HUD foundation 29de880f7656a5c52d7a8983294314979310bb3b passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47584498581 (248 tests; original Chrome suite).
+- Added SHA-256 branch journal, exact parent and previous binding, local scenario time-shift slider, parent outcome comparison and digest-bound draft export. One test checks digest tamper and numerical replay of rehashed invalid data. Extended browser assertions. Pending CI. Local unsiged chain, no external trust or production mutation.

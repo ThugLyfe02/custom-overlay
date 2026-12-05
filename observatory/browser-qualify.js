@@ -60,6 +60,12 @@ async function main(){
   await until(()=>c.evaluate('document.getElementById("hud-branch").options.length===2'),"HUD counterfactual branch");
   await c.evaluate('document.getElementById("hud-branch").value="0";document.getElementById("hud-branch").dispatchEvent(new Event("change",{bubbles:true}))');
   assert.ok(await c.evaluate('document.getElementById("hud-branch-status").textContent.includes("adverse")'));
+  assert.ok(await c.evaluate('/^[a-f0-9]{64}$/.test(document.getElementById("hud-branch-digest").textContent)'));
+  await c.evaluate('document.getElementById("hud-branch-range").value="2";document.getElementById("hud-branch-range").dispatchEvent(new Event("input",{bubbles:true}))');
+  assert.ok(await c.evaluate('document.getElementById("hud-branch-status").textContent.includes("severe")'));
+  assert.equal(await c.evaluate('document.getElementById("hud-branch-parent").textContent'),"Branch 1");
+  assert.ok(await c.evaluate('document.getElementById("hud-branch-delta").textContent.includes("From parent")'));
+  await c.evaluate('document.getElementById("hud-branch-range").value="1";document.getElementById("hud-branch-range").dispatchEvent(new Event("input",{bubbles:true}))');
   fs.writeFileSync("hud-canvas.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.getElementById("hud-canvas-close").click()');
   await until(()=>c.evaluate('!document.getElementById("hud-canvas").open&&document.getElementById("hud-branch").options.length===0'),"HUD canvas cleanup");
