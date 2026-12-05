@@ -22,7 +22,7 @@ function apply(state,e){
  state.lastAt=e.at;
 }
 class FlightRecorder{
- #fd=null;#lock=null;#dir;#state={lastAt:0,missions:new Map()};#head=GENESIS;#sequence=0;#bytes=0;#poisoned=false;
+ #fd=null;#lock=null;#dir;#state={lastAt:0,missions:new Map()};#head=GENESIS;#sequence=0;#bytes=0;#poisoned=false;#finishTips=new Map();
  constructor(directory,{anchor=null}={}){
   this.#dir=fs.realpathSync(directory);const file=path.join(this.#dir,"flight.wal");
   this.#lock=fs.openSync(path.join(this.#dir,"flight.lock"),"wx",0o600);
@@ -36,6 +36,7 @@ class FlightRecorder{
     const row=JSON.parse(line),e=normalize(row.event),body={sequence:this.#sequence+1,previous:this.#head,event:e};
     if(this.#sequence>=8192||!strict(row,["sequence","previous","event","hash"])||row.sequence!==body.sequence||row.previous!==body.previous||row.hash!==canonicalDigest(body))throw Error("flight integrity failure");
     apply(this.#state,e);this.#sequence++;this.#head=row.hash;
+    if(e.type==="FINISH")this.#finishTips.set(e.mission,{sequence:row.sequence,head:row.hash});
    }
    this.#bytes=bytes.length;if(anchor&&(anchor.sequence!==this.#sequence||anchor.head!==this.#head))throw Error("flight anchor mismatch");
   }catch(e){this.close();throw e}
@@ -46,9 +47,10 @@ class FlightRecorder{
   const body={sequence:this.#sequence+1,previous:this.#head,event},row={...body,hash:canonicalDigest(body)},bytes=Buffer.from(JSON.stringify(row)+"\n");
   if(this.#sequence>=8192||this.#bytes+bytes.length>MAX)throw Error("flight journal capacity");
   try{let n=0;while(n<bytes.length){const written=fs.writeSync(this.#fd,bytes,n,bytes.length-n);if(written<=0)throw Error("short write");n+=written}fs.fsyncSync(this.#fd)}catch(e){this.#poisoned=true;throw e}
-  this.#state=next;this.#sequence++;this.#head=row.hash;this.#bytes+=bytes.length;return structuredClone(row);
+  this.#state=next;this.#sequence++;this.#head=row.hash;this.#bytes+=bytes.length;if(event.type==="FINISH")this.#finishTips.set(event.mission,{sequence:row.sequence,head:row.hash});return structuredClone(row);
  }
  lookup(mission){this.#ready();const m=this.#state.missions.get(mission);return m?structuredClone({...m,steps:[...m.steps.values()]}):null}
+ finishAnchor(mission){this.#ready();const tip=this.#finishTips.get(mission);return tip?{...tip}:null}
  interrupted(){this.#ready();return [...this.#state.missions.values()].filter(m=>m.status==="RUNNING").map(m=>({mission:m.mission,steps:m.steps.size,budget:m.budget})).sort((a,b)=>a.mission.localeCompare(b.mission))}
  anchor(){this.#ready();return {sequence:this.#sequence,head:this.#head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"flight.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("flight lock changed");fs.unlinkSync(path.join(this.#dir,"flight.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}

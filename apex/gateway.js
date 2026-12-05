@@ -24,6 +24,7 @@ class SnapshotGateway{
   }
   if(control)control.pinGateway(canonicalDigest({maxSnapshots,providers:[...this.#providers].map(([id,p])=>({id,key:p.key.export({type:"spki",format:"der"}).toString("hex"),capabilities:[...p.capabilities].sort()})).sort((a,b)=>a.id.localeCompare(b.id))}));
  }
+ usesControl(control){return this.#control===control&&control!==null}
  #scope(s){s=scope(s);let current;try{current=scope(this.#authorize(s.session,"connector-read"))}catch{throw Error("connector scope denied")}if(!s.optIn||scopeKey(current)!==scopeKey(s))throw Error("connector scope denied");return s}
  #validate(s,envelope,now,expected){
   if(!integer(now)||!strict(envelope,["payload","signature"]))throw Error("invalid snapshot request");

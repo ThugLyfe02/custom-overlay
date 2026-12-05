@@ -337,3 +337,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## 2026-12-05 — Phase XIX-B / Recovery and single-flight Observatory
 - Isolated cognitive worker executes the actual SIGKILL recovery and concurrent single-flight qualification, exposes aggregate evidence and public synthetic journal tips only. Added dedicated responsive recovery/compute panel, expandable anchor comparison, measured burst times, work-count comparison and publication status. Browser checks and resilience-desktop.png in manifest; extended IPC integration test. Pending CI. No HTTP action endpoint, live service monitoring or latency savings claim.
+
+## 2026-12-05 — Phase XIX-C / exact historical publication binding
+- Backend e0d340a71a83a0073443aa6b7e56fe91085029c8 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47583534261 (242 tests; four publications in complete mission replay; recovery fence and actual SIGKILL qualification; 31-file manifest).
+- Added verified flight FINISH anchor index and release prefix index reconstructed on replay; operational recall now validates actual historical journal anchors rather than marker presence alone. Durable mission configuration also checks gateway/control identity. Two tests for misbound publication across restart and valid older release prefix. Pending CI. No distributed atomicity or independently controlled production custody.

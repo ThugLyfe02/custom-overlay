@@ -5,7 +5,7 @@ const {strict,integer}=require("../intelligence/scope");
 const ZERO="0".repeat(64),MAX=4*1024*1024;
 function syncDir(d){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
 class DurableReleaseAuthority extends ReleaseAuthority{
- #dir;#fd=null;#lock=null;#head=ZERO;#sequence=0;#bytes=0;#failed=false;#pin;#replaying=false;
+ #dir;#fd=null;#lock=null;#head=ZERO;#sequence=0;#bytes=0;#failed=false;#pin;#replaying=false;#tips=new Map();
  constructor(directory,tribunal,{anchor=null}={}){
   super(tribunal);
   this.#dir=fs.realpathSync(directory);this.#pin=tribunal.policyDigest();
@@ -20,7 +20,7 @@ class DurableReleaseAuthority extends ReleaseAuthority{
    for(const line of b.toString("utf8").split("\n").slice(0,-1)){
     const row=JSON.parse(line),body={sequence:this.#sequence+1,previous:this.#head,policy:this.#pin,event:row.event};
     if(this.#sequence>=4096||!strict(row,["sequence","previous","policy","event","hash"])||row.sequence!==body.sequence||row.previous!==body.previous||row.policy!==this.#pin||row.hash!==canonicalDigest(body))throw Error("release policy or journal integrity mismatch");
-    this.#apply(row.event);this.#head=row.hash;this.#sequence++;
+    this.#apply(row.event);this.#head=row.hash;this.#sequence++;this.#tips.set(this.#sequence,this.#head);
    }
    this.#replaying=false;this.#bytes=b.length;
    if(anchor&&(anchor.head!==this.#head||anchor.sequence!==this.#sequence))throw Error("release anchor mismatch");
@@ -45,13 +45,14 @@ class DurableReleaseAuthority extends ReleaseAuthority{
   // On uncertain persistence this instance is poisoned, including all reads.
   const result=this.#apply(event);
   try{let n=0;while(n<b.length){const w=fs.writeSync(this.#fd,b,n,b.length-n);if(w<=0)throw Error("short release write");n+=w}fs.fsyncSync(this.#fd)}catch(e){this.#failed=true;throw e}
-  this.#head=row.hash;this.#sequence++;this.#bytes+=b.length;return result;
+  this.#head=row.hash;this.#sequence++;this.#bytes+=b.length;this.#tips.set(this.#sequence,this.#head);return result;
  }
  propose(...args){return this.#record("propose",args)}
  review(...args){return this.#record("review",args)}
  activate(...args){return this.#record("activate",args)}
  revoke(...args){return this.#record("revoke",args)}
  status(at){this.#ready();return super.status(at)}
+ hasAnchor(anchor){this.#ready();return strict(anchor,["sequence","head"])&&integer(anchor.sequence)&&anchor.sequence>0&&this.#tips.get(anchor.sequence)===anchor.head}
  anchor(){this.#ready();return {sequence:this.#sequence,head:this.#head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"release.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("release lock changed");fs.unlinkSync(path.join(this.#dir,"release.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
 }

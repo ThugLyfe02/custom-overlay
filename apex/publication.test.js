@@ -35,3 +35,29 @@ test("offline replay verifies all four coordinated publication markers",async()=
  mutated.restartControl.sequence--;mutated.restartControl.head=last.previous;
  assert.throws(()=>verifyPackage(mutated),/publication marker/);
 });
+
+test("historical publication must match the exact flight finish and a verified release prefix",async t=>{
+ const d=dir(t),x=setup(d,{durable:true});let anchors;const mission=canonicalDigest([scopeKey(scope),"misbound"]);
+ try{
+  x.control.publish=()=>{throw Error("publication withheld")};
+  await assert.rejects(x.runtime.execute(scope,x.mission("misbound",{clean:true})),/publication withheld/);
+  const row=x.recorder.lookup(mission),actual=x.recorder.finishAnchor(mission);
+  assert.deepEqual(actual,x.recorder.anchor());assert.equal(x.release.hasAnchor(x.release.anchor()),true);
+  // Trusted local corruption fixture. Even a syntactically valid marker in the
+  // control chain cannot authorize a mismatched flight completion.
+  delete x.control.publish;
+  x.control.publish({mission,dossier:row.dossier,scopeDigest:scopeKey(scope),flight:{sequence:actual.sequence,head:"a".repeat(64)},release:x.release.anchor(),at:100});
+  assert.equal(x.runtime.recall(scope,"misbound").status,"ABSTAIN");
+  anchors={anchor:x.recorder.anchor(),controlAnchor:x.control.anchor(),releaseAnchor:x.release.anchor()};
+ }finally{x.close()}
+ const y=setup(d,{...anchors,keys:x.pair,durable:true});try{
+  assert.equal(y.recorder.finishAnchor(mission).sequence,8);assert.equal(y.release.hasAnchor(anchors.releaseAnchor),true);assert.equal(y.runtime.recall(scope,"misbound").status,"ABSTAIN");
+ }finally{y.close()}
+});
+test("later valid release journal events preserve historical prefix verification",async t=>{
+ const x=setup(dir(t),{durable:true});try{
+  const result=await x.runtime.execute(scope,x.mission("prefix",{clean:true})),p=x.control.publication(result.mission);
+  x.release.activate(x.proposal.asset,100);assert.notDeepEqual(x.release.anchor(),p.release);assert.equal(x.release.hasAnchor(p.release),true);
+  assert.equal(x.runtime.recall(scope,"prefix").status,"CURRENT_DOSSIER");
+ }finally{x.close()}
+});

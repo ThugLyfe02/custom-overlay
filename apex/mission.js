@@ -27,7 +27,7 @@ class MissionRuntime{
  constructor({matrix,release,gateway,recorder,vault,publicKey,privateKey,authorize,clock=()=>Date.now(),traffic=new AirTraffic(),control=null,recoveryTrust=null}){
   if(!(matrix instanceof ApexMatrix)||!(release instanceof ReleaseAuthority)||!(gateway instanceof SnapshotGateway)||!(recorder instanceof FlightRecorder)||!(vault instanceof ScientificVault)||!(traffic instanceof AirTraffic)||!publicKey||!privateKey||typeof authorize!=="function"||typeof clock!=="function")throw Error("invalid mission boundary");
   if(!matrix.usesRelease(release))throw Error("matrix must use pinned release");
-  if(control!==null&&(!(control instanceof ControlJournal)||!(release instanceof DurableReleaseAuthority)||!matrix.usesControl(control)))throw Error("mission publication boundary mismatch");
+  if(control!==null&&(!(control instanceof ControlJournal)||!(release instanceof DurableReleaseAuthority)||!matrix.usesControl(control)||!gateway.usesControl(control)))throw Error("mission publication boundary mismatch");
   if(recoveryTrust!==null&&(!control||!strict(recoveryTrust,["publicKey","stream","maxAgeMs","minSequences"])||!id(recoveryTrust.stream)||!integer(recoveryTrust.maxAgeMs)||!recoveryTrust.publicKey))throw Error("invalid recovery trust");
   this.#control=control;this.#recoveryTrust=recoveryTrust===null?null:{...recoveryTrust,minSequences:structuredClone(recoveryTrust.minSequences)};this.#recoveryOpen=recoveryTrust===null;
   this.#matrix=matrix;this.#release=release;this.#gateway=gateway;this.#recorder=recorder;this.#vault=vault;this.#traffic=traffic;this.#key=publicKey;this.#signer=privateKey;this.#authorize=authorize;this.#clock=clock;
@@ -112,7 +112,7 @@ class MissionRuntime{
    if(!this.#recoveryOpen||!id(missionId)||this.#active)return deny();
    const s=this.#scope(requested),now=this.#now(),mission=canonicalDigest([scopeKey(s),missionId]),flight=this.#recorder.lookup(mission);
    if(!flight||!["HOLD","REVIEW_READY"].includes(flight.status)||flight.scopeDigest!==scopeKey(s))return deny();
-   if(this.#control){const p=this.#control.publication(mission);if(!p||p.dossier!==flight.dossier||p.scopeDigest!==scopeKey(s))return deny()}
+   if(this.#control){const p=this.#control.publication(mission);if(!p||p.dossier!==flight.dossier||p.scopeDigest!==scopeKey(s)||canonicalDigest(p.flight)!==canonicalDigest(this.#recorder.finishAnchor(mission))||!this.#release.hasAnchor(p.release))return deny()}
    const stored=this.#vault.get(flight.dossier),planObject=this.#vault.get(flight.plan);
    if(stored.kind!=="receipt"||planObject.kind!=="experiment"||planObject.data.scopeDigest!==scopeKey(s))return deny();
    const {proof,...data}=stored.data,plan=planObject.data.plan;
