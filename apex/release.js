@@ -26,7 +26,8 @@ class ReleaseAuthority{
  }
  activate(asset,at){this.#time(at);const r=this.#releases.get(asset);if(!r||r.status!=="SHADOW_APPROVED"||at>=r.expiresAt)throw Error("release unavailable");this.#active=asset;this.#history.push({type:"ACTIVATE_SHADOW",asset,at});return this.status(at)}
  revoke(asset,at){this.#time(at);const r=this.#releases.get(asset);if(!r)throw Error("unknown release");r.status="REVOKED";if(this.#active===asset)this.#active=null;this.#history.push({type:"REVOKE",asset,at});return this.status(at)}
- current(capability,at){const s=this.status(at);return s.active&&this.#releases.get(s.active).catalog.includes(capability)?s.active:null}
+ eligibility(capability,at){const s=this.status(at),r=this.#releases.get(s.active);return r&&r.catalog.includes(capability)?{asset:r.asset,expiresAt:r.expiresAt}:null}
+ current(capability,at){return this.eligibility(capability,at)?.asset??null}
  status(at){this.#time(at);const a=this.#releases.get(this.#active);if(a&&(a.status!=="SHADOW_APPROVED"||at>=a.expiresAt))this.#active=null;return {active:this.#active,history:structuredClone(this.#history),productionPromotion:false}}
 }
 module.exports={ReleaseAuthority};

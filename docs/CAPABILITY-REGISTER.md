@@ -37,3 +37,5 @@ Phase XVII confirmation: 227 tests, real Chrome, retained files gate and indepen
 Phase XVIII: atomic batch admission and read-only current-source revalidation wired into Convergence; provider circuit failures/reset now persist under the durable control mode. Pending qualification.
 
 Phase XVIII-B: coordinated signed recovery seal covers flight/release/control tips and interrupted mission identities. Actual process-death fixture qualification added; no automatic stale-lock stealing or cross-journal atomic transaction.
+
+Phase XVIII-C: exact scoped concurrent cold-request coalescing connected to Apex; release approval expiry caps pod proof TTL. Pending qualification.
