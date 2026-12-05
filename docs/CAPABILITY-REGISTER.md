@@ -9,7 +9,7 @@ Status vocabulary: CONNECTED = exercised on the synthetic mission path; LAB = ex
 | CONVERGENCE / Mission Compiler | CONNECTED | Closed six-node mission with findings-driven operations plan |
 | Traffic control / semantic breakers | CONNECTED | Bounded queue, critical reserve, failure breaker, explicit holds; no distributed scheduling |
 | Flight recorder / proof-carrying output | CONNECTED | Durable event journal, pinned signature verification before release |
-| Sovereign connector | CONNECTED offline only | Signed snapshots; no network, actual provider credentials or persistent provider version registry |
+| Sovereign connector | CONNECTED offline only | Signed snapshots and durable provider watermarks in the integrated lab; no network or actual provider credentials |
 | Cross-domain adversarial review | CONNECTED deterministic only | Per-domain checks and dissent, no independent human domain reviewers yet |
 | Intelligence Futures Exchange | LAB | Entropy estimate plus exact allocation in qualification, no adaptive live research scheduling |
 | Sovereign release | CONNECTED synthetic | Durable release journal wired into mission qualification, anchored recovery and revocation; no production key custody or deployer |
@@ -24,10 +24,12 @@ This file is append/revise with Git history; retain all previous qualification s
 
 Phase XVI retention: CI rejects tracked-file deletions relative to e122c7086f68681bdfdcd8fb6dd6b94d19ce812b. Independent artifact replay verifies the complete three-mission synthetic evidence chain; coverage of earlier requirements remains as listed above.
 
-Phase XVII: durable control journal connected as optional matrix/gateway mode. Restart-safe compute charges, dependency versions and provider watermarks now have dedicated tests; provider circuit state and cache remain process-local. External verifier pins supported; no actual independent custody configured.
+Phase XVII: durable control journal connected as optional matrix/gateway mode. Restart-safe compute charges, dependency versions and provider watermarks now have dedicated tests; provider circuit state remains process-local; verified persistent cache added in Phase XVII-D. External verifier pins supported; no actual independent custody configured.
 
 Phase XVII-B: control continuity exercised in Convergence qualification; disclosure twin now explores every reachable abstract state for the modeled transition rules, with negative mutants. Real staging remains blocked.
 
 Phase XVII-C: guarded dossier recall is connected to the mission runtime, with current scope/source/dependency/release checks and uniform denial. Raw vault stays trusted-local only; no public retrieval endpoint.
 
 Phase XVII-D: persistent signed pod-cache index added; recovered exact input/release/dependency results can be reused after restart without resetting compute accounting. No production distributed cache or key custody.
+
+Phase XVII confirmation: 227 tests, real Chrome, retained files gate and independent restart replay passed in run 47582222532. No real staging authority.
