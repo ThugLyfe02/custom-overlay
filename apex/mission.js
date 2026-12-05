@@ -80,6 +80,44 @@ class MissionRuntime{
    const dossier=this.#vault.put("receipt",{...data,proof});this.#recorder.append({type:"FINISH",mission,at:this.#now(),status,dossier});return {...data,proof,dossier};
   }finally{this.#active=false}
  }
+ // Recall is an authorization boundary, not a raw vault read. Historical
+ // evidence can remain auditable without remaining releasable.
+ recall(requested,missionId){
+  const deny=()=>({status:"ABSTAIN",reason:"DOSSIER_UNAVAILABLE",productionAuthority:false});
+  try{
+   if(!id(missionId)||this.#active)return deny();
+   const s=this.#scope(requested),now=this.#now(),mission=canonicalDigest([scopeKey(s),missionId]),flight=this.#recorder.lookup(mission);
+   if(!flight||!["HOLD","REVIEW_READY"].includes(flight.status)||flight.scopeDigest!==scopeKey(s))return deny();
+   const stored=this.#vault.get(flight.dossier),planObject=this.#vault.get(flight.plan);
+   if(stored.kind!=="receipt"||planObject.kind!=="experiment"||planObject.data.scopeDigest!==scopeKey(s))return deny();
+   const {proof,...data}=stored.data,plan=planObject.data.plan;
+   if(!proof||data.mission!==mission||data.plan!==flight.plan||data.status!==flight.status||data.productionAuthority!==false||data.receipts.length!==ORDER.length||flight.steps.length!==ORDER.length)return deny();
+   const {nodes,...raw}=plan,compiled=compile(raw);
+   if(canonicalDigest(compiled)!==canonicalDigest(plan)||plan.id!==missionId)return deny();
+   const deps=new Map(),sources=new Map();let releaseAsset=null;
+   for(const node of nodes){
+    const current=this.#release.current(node.capability,now);
+    if(!current||releaseAsset!==null&&releaseAsset!==current)return deny();
+    releaseAsset=current;for(const d of this.#matrix.dependencies(node.capability))deps.set(d.id,d);
+    if(node.id!=="operations"){
+     const source=this.#gateway.read(s,plan.snapshots[node.id],now);if(source.capability!==node.capability)return deny();sources.set(node.id,source);
+    }
+   }
+   verifyProof(proof,{publicKey:this.#key,now,capability:"mission.convergence",scopeDigest:scopeKey(s),input:plan,result:data,dependencies:[...deps.values()],releaseAsset});
+   const refs=new Map(data.receipts.map(x=>[x.node,x.receipt]));
+   if(refs.size!==ORDER.length)return deny();
+   for(const node of nodes){
+    const receipt=refs.get(node.id),step=flight.steps.find(x=>x.node===node.id);
+    if(!receipt||step?.status!=="RESULT"||step.receipt!==receipt)return deny();
+    const saved=this.#vault.get(receipt);
+    if(saved.kind!=="receipt"||saved.data.job!==node.id)return deny();
+    if(node.id!=="operations"&&canonicalDigest(saved.data.input)!==canonicalDigest(sources.get(node.id).input))return deny();
+    this.#verify(s,node,saved.data.input,{proof:saved.data.proof,result:saved.data.result,receipt},now);
+   }
+   this.#scope(s);
+   return {status:"CURRENT_DOSSIER",dossier:flight.dossier,data:structuredClone(data),proof:structuredClone(proof),productionAuthority:false};
+  }catch{return deny()}
+ }
  metrics(){return {traffic:this.#traffic.metrics(),breakers:[...this.#breakers],productionAuthority:false}}
 }
 module.exports={MissionRuntime,compile};

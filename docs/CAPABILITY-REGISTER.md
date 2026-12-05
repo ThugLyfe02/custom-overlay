@@ -27,3 +27,5 @@ Phase XVI retention: CI rejects tracked-file deletions relative to e122c7086f686
 Phase XVII: durable control journal connected as optional matrix/gateway mode. Restart-safe compute charges, dependency versions and provider watermarks now have dedicated tests; provider circuit state and cache remain process-local. External verifier pins supported; no actual independent custody configured.
 
 Phase XVII-B: control continuity exercised in Convergence qualification; disclosure twin now explores every reachable abstract state for the modeled transition rules, with negative mutants. Real staging remains blocked.
+
+Phase XVII-C: guarded dossier recall is connected to the mission runtime, with current scope/source/dependency/release checks and uniform denial. Raw vault stays trusted-local only; no public retrieval endpoint.

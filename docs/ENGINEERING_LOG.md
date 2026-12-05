@@ -286,3 +286,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVII-B / integrated continuity and disclosure model checking
 - Connected durable control journal to the existing Convergence qualification, including exact-tip restart, rejected old signed snapshot, retained spending and no compute after revoke. Existing reference fixtures retained. Enforced configured persistent snapshot capacity and complete flight settlement before final status.
 - Added exhaustive finite authorization-state exploration over all modeled actors/actions, four intentional mutants, reproducible counterexample paths and CI evidence; added explicit external verifier pin tests. Pending CI. Finite synthetic state model only, not actual Maverick IAM verification.
+
+## 2026-12-05 — Phase XVII-C / Sovereign Recall
+- 4d5f856f198ae16860ea55a96553220122778383 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581826004 (220 tests).
+- Added complete signed dossier recall with current authorization, exact journal/content binding, source watermarks, release, dependency and expiry rechecks, uniform denial and no new computation. Integrated restart and revoked release assertions, three new tests for scope changes, expiry, dependency invalidation and tampered content. Pending CI. No live retrieval API.
