@@ -49,6 +49,7 @@ class FlightRecorder{
   this.#state=next;this.#sequence++;this.#head=row.hash;this.#bytes+=bytes.length;return structuredClone(row);
  }
  lookup(mission){this.#ready();const m=this.#state.missions.get(mission);return m?structuredClone({...m,steps:[...m.steps.values()]}):null}
+ interrupted(){this.#ready();return [...this.#state.missions.values()].filter(m=>m.status==="RUNNING").map(m=>({mission:m.mission,steps:m.steps.size,budget:m.budget})).sort((a,b)=>a.mission.localeCompare(b.mission))}
  anchor(){this.#ready();return {sequence:this.#sequence,head:this.#head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"flight.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("flight lock changed");fs.unlinkSync(path.join(this.#dir,"flight.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
 }

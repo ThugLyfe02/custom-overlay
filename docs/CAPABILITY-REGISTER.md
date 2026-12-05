@@ -35,3 +35,5 @@ Phase XVII-D: persistent signed pod-cache index added; recovered exact input/rel
 Phase XVII confirmation: 227 tests, real Chrome, retained files gate and independent restart replay passed in run 47582222532. No real staging authority.
 
 Phase XVIII: atomic batch admission and read-only current-source revalidation wired into Convergence; provider circuit failures/reset now persist under the durable control mode. Pending qualification.
+
+Phase XVIII-B: coordinated signed recovery seal covers flight/release/control tips and interrupted mission identities. Actual process-death fixture qualification added; no automatic stale-lock stealing or cross-journal atomic transaction.

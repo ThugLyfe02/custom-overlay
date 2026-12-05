@@ -76,6 +76,8 @@ jobs:
         run: node apex/mission-verify.js convergence.json > convergence-replay.json
       - name: Exhaustive disclosure state qualification
         run: node apex/disclosure-model.js > disclosure.json
+      - name: Coordinated process-death recovery qualification
+        run: node apex/recovery-qualify.js > recovery.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -104,6 +106,7 @@ jobs:
             convergence.json
             convergence-replay.json
             disclosure.json
+            recovery.json
             browser.json
             browser-desktop.png
             browser-mobile.png
