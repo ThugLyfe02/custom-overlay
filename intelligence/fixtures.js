@@ -1,6 +1,6 @@
 "use strict";
 const {Hypergraph}=require("./hypergraph");
-const {fit}=require("./phantom");
+const {fit,fitSequence}=require("./phantom");
 const scope={tenant:"synthetic-alpha",actor:"synthetic-operator",session:"demo-session",permissionEpoch:1,optIn:true};
 const input={sourceVersion:1,observedAt:100,asOf:110,maxAgeMs:10,ndaProof:true,visibilityProof:true,requiredFields:3,presentFields:3,sourceCount:2};
 function populate(g,s=scope){
@@ -13,4 +13,8 @@ function calibration(){
  const make=(prefix,n,context,intent,errors)=>Array.from({length:n},(_,i)=>({id:prefix+"-"+i,context,intent:i<errors?(intent==="freshness"?"readiness":"freshness"):intent}));
  return fit([...make("train-deal",240,"deal-opened","readiness",3),...make("train-review",120,"review-opened","evidence-gaps",3),...make("train-map",100,"map-opened","freshness",45)],[...make("hold-deal",240,"deal-opened","readiness",3),...make("hold-review",120,"review-opened","evidence-gaps",3),...make("hold-map",100,"map-opened","freshness",45)]);
 }
-module.exports={scope,input,populate,calibration};
+function sequenceCalibration(){
+ const make=(prefix,n,errors)=>Array.from({length:n},(_,i)=>({id:prefix+"-"+i,context:"deal-opened",intents:i<errors?["readiness","freshness","evidence-gaps"]:["readiness","evidence-gaps","freshness"]}));
+ return fitSequence(make("sequence-train",240,3),make("sequence-hold",240,4));
+}
+module.exports={scope,input,populate,calibration,sequenceCalibration};

@@ -1,5 +1,5 @@
 "use strict";
-const assert=require("node:assert/strict"),{performance}=require("node:perf_hooks"),N=require("./neshama"),{Hypergraph}=require("./hypergraph"),{Phantom}=require("./phantom"),F=require("./fixtures"),{digest}=require("./scope");
+const assert=require("node:assert/strict"),{performance}=require("node:perf_hooks"),N=require("./neshama"),{Hypergraph}=require("./hypergraph"),{Phantom}=require("./phantom"),F=require("./fixtures"),{digest}=require("./scope"),{fixture:layoutFixture}=require("./layout");
 const percentile=xs=>{const a=[...xs].sort((x,y)=>x-y);return {n:a.length,p50Ms:a[Math.ceil(a.length*.5)-1],p99Ms:a[Math.ceil(a.length*.99)-1]}};
 async function qualify(){
  const training=N.fixtures(20261204,512),keys=new Set(training.map(digest)),holdout=N.fixtures(20261205,2048).filter(x=>!keys.has(digest(x)));
@@ -29,8 +29,16 @@ async function qualify(){
   if(i%5===0){assert.equal(prepared.status,"ABSTAIN");assert.equal(r.status,"MISS");misses++}else{assert.equal(r.status,"HIT");assert.deepEqual(r.result,N.oracle(raw));hits++}now++;
  }
  phantom.prepare(F.scope,{context:"deal-opened",raw:F.input});g.revoke(F.scope,{kind:"node",id:"least-authority",knownAt:30});assert.equal(phantom.trigger(F.scope,{intent:"readiness",raw:F.input}).status,"MISS");
+ const horizonGraph=F.populate(new Hypergraph()),sequenceModel=F.sequenceCalibration(),horizon=new Phantom({model:sequenceModel,currentScope:()=>F.scope,graphEpoch:s=>horizonGraph.epoch(s),clock:()=>0,maxComputations:6,maxEntries:3,ttlMs:20});
+ const horizonReady=horizon.prepare(F.scope,{context:"deal-opened",raw:F.input});
+ assert.deepEqual(horizonReady.prepared,["readiness","evidence-gaps","freshness"]);
+ const horizonReceipts=horizonReady.prepared.map(intent=>({intent,status:horizon.trigger(F.scope,{intent,raw:F.input}).status}));
+ assert.ok(horizonReceipts.every(x=>x.status==="HIT"));
+ horizon.prepare(F.scope,{context:"deal-opened",raw:F.input});horizonGraph.revoke(F.scope,{kind:"node",id:"deal",knownAt:30});
+ assert.ok(horizonReady.prepared.every(intent=>horizon.trigger(F.scope,{intent,raw:F.input}).status==="MISS"));
+ const layout=layoutFixture();assert.equal(layout.eligibleForPreview,true);
  const after=g.query(F.scope,{seed:"deal",validAt:20,knownAt:20,maxDepth:3});assert.ok(after.edges.every(e=>!e.members.includes("least-authority")));
- return {mode:"synthetic-rsi",productionPromotion:false,neshama:{proposal,training:learner.summary(),reports,evaluation:evaluator.summary(),timing:{baseline:percentile(baseline),fused:percentile(candidate)},notes:"Dispatches are local deterministic stages, not LLM calls. No measured tokens or delight."},hypergraph:{before:{nodes:before.nodes.length,edges:before.edges.length},after:{nodes:after.nodes.length,edges:after.edges.length},relationships:before.edges.map(e=>({id:e.id,relation:e.relation,members:e.members,epistemicRole:e.epistemicRole})),concepts:before.nodes.map(n=>({id:n.id,domain:n.domain,concept:n.concept})),revocationVerified:true,epoch:g.epoch(F.scope)},phantom:{calibration:model.report(),execution:{hits,misses},timing:{direct:percentile(direct),release:percentile(release),precompute:percentile(precompute)},metrics:phantom.metrics(),notes:"Synthetic calibration and fixed pure tasks; not real user intent accuracy or zero latency."}};
+ return {mode:"synthetic-rsi",productionPromotion:false,neshama:{proposal,training:learner.summary(),reports,evaluation:evaluator.summary(),timing:{baseline:percentile(baseline),fused:percentile(candidate)},notes:"Dispatches are local deterministic stages, not LLM calls. No measured tokens or delight."},hypergraph:{before:{nodes:before.nodes.length,edges:before.edges.length},after:{nodes:after.nodes.length,edges:after.edges.length},relationships:before.edges.map(e=>({id:e.id,relation:e.relation,members:e.members,epistemicRole:e.epistemicRole})),concepts:before.nodes.map(n=>({id:n.id,domain:n.domain,concept:n.concept})),revocationVerified:true,epoch:g.epoch(F.scope)},layout,phantom:{calibration:model.report(),multiHorizon:{calibration:sequenceModel.report(),prepared:horizonReady.prepared,receipts:horizonReceipts,revocationVerified:true},execution:{hits,misses},timing:{direct:percentile(direct),release:percentile(release),precompute:percentile(precompute)},metrics:phantom.metrics(),notes:"Synthetic calibration and fixed pure tasks; not real user intent accuracy or zero latency."}};
 }
 if(require.main===module)qualify().then(r=>{console.error("RSI: "+r.neshama.evaluation.graded+" independently graded tasks; "+r.neshama.reports.filter(x=>x.eligibleForHumanReview).length+" review-eligible skill; "+r.phantom.execution.hits+" synthetic cache hits; "+r.phantom.execution.misses+" abstention misses; revocation verified");console.log(JSON.stringify(r,null,2))}).catch(e=>{console.error(e);process.exitCode=1});
 module.exports={qualify};

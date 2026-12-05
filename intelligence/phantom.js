@@ -26,6 +26,32 @@ function fit(training,holdout,{minSamples=50,threshold=.85}={}){
  const model=Object.freeze({version:digest({train,test,minSamples,threshold}),threshold,minSamples,predict(context){if(!CONTEXTS.has(context))throw Error("unknown workflow context");return structuredClone(result[context].filter(x=>x.eligible).slice(0,3))},report(){return structuredClone(result)}});
  FITTED.add(model);return model;
 }
+function fitSequence(training,holdout,{minSamples=50,threshold=.85}={}){
+ if(!Array.isArray(training)||!Array.isArray(holdout)||training.length<1||holdout.length<1||training.length>20000||holdout.length>20000||!integer(minSamples)||minSamples<50||!Number.isFinite(threshold)||threshold<.85||threshold>1)throw Error("invalid sequence calibration budget");
+ const normalize=x=>{
+  if(!strict(x,["id","context","intents"])||!id(x.id)||!CONTEXTS.has(x.context)||!Array.isArray(x.intents)||x.intents.length!==3||x.intents.some(v=>!INTENTS.includes(v)))throw Error("invalid coarse sequence");
+  return {id:x.id,context:x.context,intents:[...x.intents]};
+ };
+ const train=training.map(normalize),test=holdout.map(normalize),ids=new Set(),result={};
+ for(const x of [...train,...test]){if(ids.has(x.id))throw Error("duplicate or leaked sequence");ids.add(x.id)}
+ for(const context of CONTEXTS){
+  const rows=train.filter(x=>x.context===context),checks=test.filter(x=>x.context===context),counts=new Map();
+  for(const x of rows){const k=JSON.stringify(x.intents);counts.set(k,(counts.get(k)??0)+1)}
+  const chosen=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
+  if(!chosen){result[context]=[];continue}
+  const intents=JSON.parse(chosen[0]);let prefixEligible=true;const seen=new Set();
+  result[context]=intents.map((intent,i)=>{
+   const horizon=i+1,successes=checks.filter(x=>intents.slice(0,horizon).every((v,j)=>x.intents[j]===v)).length,lower95=wilson(successes,checks.length);
+   prefixEligible=prefixEligible&&checks.length>=minSamples&&lower95>=threshold;
+   // Repeated intents need no duplicate work. A prefix may be qualified without
+   // offering a second copy of the same pure snapshot computation.
+   const eligible=prefixEligible&&!seen.has(intent);seen.add(intent);
+   return {horizon,intent,trainingCount:chosen[1],samples:checks.length,successes,empiricalPrecision:checks.length?successes/checks.length:null,lower95,prefixQualified:prefixEligible,eligible};
+  });
+ }
+ const model=Object.freeze({version:digest({kind:"sequence-v1",train,test,minSamples,threshold}),threshold,minSamples,predict(context){if(!CONTEXTS.has(context))throw Error("unknown workflow context");return structuredClone(result[context].filter(x=>x.eligible).slice(0,3))},report(){return structuredClone(result)}});
+ FITTED.add(model);return model;
+}
 const SKILL_VERSION=compileSkill("fused-v1").version;
 function pure(intent,raw){
  const x=input(raw),r=compileSkill("fused-v1").execute(x).result;
@@ -75,4 +101,4 @@ class Phantom{
  purgeSession(session){if(!id(session))throw Error("invalid session");for(const [k,v] of this.#cache)if(v.session===session){this.#cache.delete(k);this.#counts.invalidations++}}
  metrics(){return {...this.#counts,cached:this.#cache.size,remainingComputations:this.#budget,productionAuthority:false}}
 }
-module.exports={fit,wilson,Phantom};
+module.exports={fit,fitSequence,wilson,Phantom};

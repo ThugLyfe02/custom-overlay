@@ -140,3 +140,8 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XI-B browser teardown correction
 - Run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47506882509: 127/127 unit and integration tests passed and Chrome functional assertions completed, but CI failed when removing the temporary Chrome profile (ENOTEMPTY). Cognitive report artifact upload did not run.
 - Disposable CI browser now launches in its own process group; terminate descendants, confirm the direct child exited, then remove the profile with bounded filesystem retries. No browser assertions weakened. Requalification pending.
+
+## 2026-12-05 — Phase XI-C / Joint horizons and bounded interface evolution
+- Added training-selected three-step PHANTOM sequence qualification using joint prefix confidence rather than independent mutually exclusive probabilities; truncate on uncertainty, deduplicate intents, bounded same-snapshot pure computations and explicit triggers. Synthetic benchmark checks all three releases and graph invalidation.
+- Added closed three-panel layout candidate derived from training task frequencies, separate held-out logical navigation metric, fixed authority/navigation/evidence controls and reversible explicit preview. No real usage collection or automatic UI promotion.
+- Added five tests and extended Chrome checks for three horizons, layout preview and restore. CI pending at commit time. Report reflects synthetic fixture only.
