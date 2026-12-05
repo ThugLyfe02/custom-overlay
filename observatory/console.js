@@ -49,6 +49,7 @@ $("history-sequence").addEventListener("input",()=>{put("history-selected",$("hi
 $("history-inspect").addEventListener("click",inspectHistory);
 
 function clearView(reason){
+ window.dispatchEvent(new CustomEvent("mav-hud-clear",{detail:reason}));
  clearHistory(reason);
  for(const id of ["voters","spares","sequence","latency","active","budget","tasks","demo","head","checkpoint","retained","durability"])put(id,"—");
  put("backend","UNKNOWN");put("last-decision","No current decision");$("cells").replaceChildren(el("p",reason,"note"));$("services").replaceChildren(el("p",reason,"note"));
@@ -65,13 +66,15 @@ function render(d){
  const svc=$("services");svc.replaceChildren();
  for(const [name,x] of Object.entries(d.projection.services)){
   const r=el("div",undefined,"service"),status=String(x.displayStatus).toUpperCase(),tone=x.freshness==="fresh"&&["available","degraded","unavailable"].includes(x.displayStatus)?"fresh-"+x.displayStatus:"unknown";
+  r.dataset.hudService=name;r.tabIndex=0;r.setAttribute("aria-label",name+" evidence; focus to inspect when HUD is open");
   r.append(el("strong",name),el("span",status,tone),el("span",String(x.freshness).toUpperCase()));svc.append(r)
  }
  const last=[...d.audit].reverse().find(x=>x.type==="decision");put("latency",ms(last?.decisionMs));put("last-decision",last?String(last.status):"No recorded decision");
  const audit=$("audit");audit.replaceChildren();
- for(const x of [...d.audit].reverse()){const tr=el("tr");for(const value of [num(x.sequence),String(x.type),num(x.attempt),String(x.status??x.reason??(x.type==="vote"?(x.accepted?"verified":"rejected"):"—")),ms(x.decisionMs??x.activationMs??x.elapsedMs)])tr.append(el("td",value));audit.append(tr)}
+ for(const x of [...d.audit].reverse()){const tr=el("tr");for(const value of [num(x.auditSequence??x.sequence),String(x.type),num(x.attempt),String(x.status??x.reason??(x.type==="vote"?(x.accepted?"verified":"rejected"):"—")),ms(x.decisionMs??x.activationMs??x.elapsedMs)])tr.append(el("td",value));audit.append(tr)}
  if(!d.audit.length){const r=el("tr"),c=el("td","No recorded runtime events.");c.colSpan=5;r.append(c);audit.append(r)}
  put("head",String(d.integrity.head));put("checkpoint",num(d.integrity.checkpointSequence));put("retained",num(d.integrity.retainedRecords));put("durability",String(h.durability));updateHistoryBounds(d.integrity);
+ window.dispatchEvent(new CustomEvent("mav-hud-evidence",{detail:d}));
 }
 async function refresh(){
  if(paused||document.hidden)return;const g=++generation;controller=new AbortController();const deadline=setTimeout(()=>controller.abort(),2500);

@@ -16,7 +16,7 @@ class Phoenix{
   this.#deadline=deadlineMs;this.#startup=startupMs;this.#capacity=capacity;this.#directory=directory;this.#anchor=expectedAnchor;this.#reserve=reserve;this.#backend=backend;this.#persistence=persistence;
  }
  #cell(){if(this.#owned.size>=3+this.#reserve)throw Error("cell budget exhausted");const CellType=this.#backend==="process"?ProcessCell:Cell;const c=new CellType(++this.#nextId,this.#startup);this.#owned.add(c);return {cell:c,busy:false}}
- #audit(entry){this.#history.push({sequence:++this.#historySeq,...entry});if(this.#history.length>POLICY.maxAudit)this.#history.shift()}
+ #audit(entry){const auditSequence=++this.#historySeq;this.#history.push({sequence:auditSequence,...entry,auditSequence});if(this.#history.length>POLICY.maxAudit)this.#history.shift()}
  #track(p){this.#tasks.add(p);p.then(()=>this.#tasks.delete(p),()=>this.#tasks.delete(p));return p}
  #readable(){if(!this.#ready||this.#closing||this.#store?.poisoned)throw Error("kernel unavailable; reconcile durable state if required")}
  async start(){

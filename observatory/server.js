@@ -2,6 +2,7 @@
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),{setTimeout:delay}=require("node:timers/promises");
 const {Phoenix}=require("../kernel/phoenix"),{SERVICES}=require("../kernel/model");
 const {reconstructAt}=require("../kernel/ledger"),{runCognition}=require("./cognitive-process");
+const {diff}=require("./hud-model");
 const ROOT=path.resolve(__dirname,".."),MAX_AGE=10000;
 const assets=new Map([
  ["/",["index.html","text/html; charset=utf-8"]],
@@ -15,10 +16,16 @@ const assets=new Map([
  ["/observatory/console.js",["observatory/console.js","text/javascript; charset=utf-8"]],
  ["/cognition/",["observatory/cognition.html","text/html; charset=utf-8"]],
  ["/cognition/cognition.js",["observatory/cognition.js","text/javascript; charset=utf-8"]],
- ["/cognition/cognition.css",["observatory/cognition.css","text/css; charset=utf-8"]]
+ ["/cognition/cognition.css",["observatory/cognition.css","text/css; charset=utf-8"]],
+ ["/hud/model.js",["observatory/hud-model.js","text/javascript; charset=utf-8"]],
+ ["/hud/worker.js",["observatory/hud-worker.js","text/javascript; charset=utf-8"]],
+ ["/hud/gpu.js",["observatory/hud-gpu.js","text/javascript; charset=utf-8"]],
+ ["/hud/interface.js",["observatory/hud.js","text/javascript; charset=utf-8"]],
+ ["/hud/style.css",["observatory/hud.css","text/css; charset=utf-8"]]
 ]);
 const SECURITY=Object.freeze({
- "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+ "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+ "Permissions-Policy":"camera=(), display-capture=(), geolocation=(), microphone=(self)",
  "X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin","Cross-Origin-Opener-Policy":"same-origin","Cache-Control":"no-store"
 });
 function send(req,res,code,type,body,extra={}){
@@ -50,6 +57,14 @@ async function start({port=8765,backend="process",demo=false,cognitive=false}={}
   }
   if(req.url==="/api/observatory/v1/cognition"){
    return send(req,res,200,"application/json; charset=utf-8",JSON.stringify({format:1,mode:"synthetic-cognition",status:cognitiveStatus,report:cognitiveReport,productionAuthority:false}));
+  }
+  const diffMatch=/^\/api\/observatory\/v1\/diff\/(0|[1-9][0-9]{0,15})\/(0|[1-9][0-9]{0,15})$/.exec(req.url);
+  if(diffMatch){
+   const from=Number(diffMatch[1]),to=Number(diffMatch[2]);
+   if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>to)return plain(400,"Invalid comparison range");
+   try{const packet=runtime.evidence();if(from<packet.checkpoint.sequence||to>packet.sequence)return plain(416,"Sequence outside retained history");const a=reconstructAt(packet,from),b=reconstructAt(packet,to);
+    return send(req,res,200,"application/json; charset=utf-8",JSON.stringify({format:1,mode:"synthetic-historical-diff",productionAuthority:false,from,to,latestSequence:packet.sequence,checkpointSequence:packet.checkpoint.sequence,fromHead:a.head,toHead:b.head,fromHash:a.stateHash,toHash:b.stateHash,changes:diff(a,b),warning:"Historical comparison only; never current authority."}));
+   }catch{return plain(503,"Comparison unavailable")}
   }
   const historyMatch=/^\/api\/observatory\/v1\/history\/(0|[1-9][0-9]{0,15})$/.exec(req.url);
   if(historyMatch){
