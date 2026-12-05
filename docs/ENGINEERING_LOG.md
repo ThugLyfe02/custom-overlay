@@ -235,3 +235,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XV-B / Apex supervised pods and proof-carrying output
 - Added fixed subprocess supervision with bounded input/output, wall deadline, heap setting and Linux prlimit CPU/descriptor/file-size limits where installed. Not a general sandbox or hard memory limit.
 - Added scoped differential cache, dependency versions, three-job concurrent ceiling, exact revalidation at release, signed proof receipts and vault persistence. Seven tests and integrated nine-job qualification across three batches; apex.json in evidence manifest. Pending CI. Ephemeral keys, local synthetic scope, no production authority.
+
+## 2026-12-05 — Phase XV-C / Scientific and release control
+- First two Apex runs https://github.com/ThugLyfe02/custom-overlay/actions/runs/47579529977 and https://github.com/ThugLyfe02/custom-overlay/actions/runs/47579663398 failed one assertion: shader-field rejection correctly threw invalid capability input, not the test's expected shape message. Corrected expectation only; 200/201 tests passed in second run including all seven subprocess tests. No validation weakened.
+- Added deterministic broker/tenant staging model (4,000 checks), scoped exact knowledge compression preserving conflict and root digests, matched regression radar and entropy-gain estimate with conserved counts. Signed two-reviewer shadow catalog release, explicit rollback/revocation and expiry. Five tests. No actual broker account or live deployment. Pending CI.

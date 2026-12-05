@@ -1,5 +1,5 @@
 "use strict";
-const {runPod}=require("./pod"),{ScientificVault}=require("../intelligence/scientific-vault"),{scope,scopeKey,id,integer,strict}=require("../intelligence/scope");
+const {runPod}=require("./pod"),{ScientificVault,encode}=require("../intelligence/scientific-vault"),{scope,scopeKey,id,integer,strict}=require("../intelligence/scope");
 const {signProof,canonicalDigest}=require("./proof"),{describe}=require("./capabilities");
 const POLICY=Object.freeze({
  "engineering.verify":["code-contract"],"engineering.packet-summary":["packet-contract"],
@@ -29,6 +29,7 @@ class ApexMatrix{
   if(!strict(job,["id","capability","input"])||!id(job.id)||!Object.hasOwn(POLICY,job.capability))throw Error("invalid job");
   const deny=reason=>{this.#metrics.denied++;return {status:"ABSTAIN",reason,job:job.id,productionAuthority:false}};
   if(this.#inFlight>=3)return deny("CONCURRENCY");
+  if(encode(job.input).length>65536)throw Error("matrix input budget");
   const input=structuredClone(job.input),dependencies=this.dependencies(job.capability),scopeDigest=scopeKey(s);
   const cacheKey=canonicalDigest({scopeDigest,capability:job.capability,input,dependencies});
   for(const [k,e] of this.#cache)if(e.expiresAt<=now)this.#cache.delete(k);
