@@ -231,3 +231,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XV / APEX omni-domain matrix
 - Prior documentation head 611483ebcc5b66da9f002791e4b97cac0cb6cc18 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47532517763.
 - Added eight typed synthetic capabilities across five domains: existing closed Wasm AST differential verification, offline packet metadata, seeded Monte Carlo, maximin payoff comparison, spatial layout/contrast, organization resolution, structured playbook diff and draft workflow DAG. Nine tests. No external side effects, live capture, trading, actual legal advice or deployment. Pending CI. See docs/APEX.md.
+
+## 2026-12-05 — Phase XV-B / Apex supervised pods and proof-carrying output
+- Added fixed subprocess supervision with bounded input/output, wall deadline, heap setting and Linux prlimit CPU/descriptor/file-size limits where installed. Not a general sandbox or hard memory limit.
+- Added scoped differential cache, dependency versions, three-job concurrent ceiling, exact revalidation at release, signed proof receipts and vault persistence. Seven tests and integrated nine-job qualification across three batches; apex.json in evidence manifest. Pending CI. Ephemeral keys, local synthetic scope, no production authority.

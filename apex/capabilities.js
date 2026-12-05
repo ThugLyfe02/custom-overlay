@@ -80,6 +80,6 @@ function run(capability,input){
  if(!Object.hasOwn(CAPS,capability))throw Error("capability denied");
  if(encode(input).length>65536)throw Error("capability input budget");
  const result=CAPS[capability].run(input);
- return {format:1,mode:"synthetic-apex",capability,domain:CAPS[capability].domain,inputDigest:digest(input),result,productionAuthority:false};
+ return {format:1,mode:"synthetic-apex",capability,domain:CAPS[capability].domain,inputDigest:digest(JSON.parse(encode(input))),result,productionAuthority:false};
 }
 module.exports={describe,run};
