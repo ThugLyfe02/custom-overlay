@@ -253,3 +253,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVI / Convergence integration
 - Prior documentation head e122c7086f68681bdfdcd8fb6dd6b94d19ce812b passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47580114338.
 - Added signed offline connector snapshot gateway, durable flight recorder, bounded priority traffic scheduler, closed mission compiler and actual six-node cross-domain execution over release-gated Apex, with typed findings, draft-only downstream synthesis and final proof/scope/dependency revalidation. No external integrations or production authority. Qualification tests follow in next commit.
+
+## 2026-12-05 — Phase XVI-B / integrated qualification
+- Added eight tests for real cross-domain mission execution, signed provider inputs, downstream synthesis, revocation, durable recovery, duplicate protection and priority admission. Added three-mission qualification with held and clean outcomes, exact cache reuse and information-gain allocation; complete synthetic evidence archived in convergence.json. Pending CI. No real commercial validation or external actions.

@@ -66,6 +66,8 @@ jobs:
         run: node intelligence/transfer-qualify.js > transfer-v2.json
       - name: Apex domain qualification
         run: node apex/qualify.js > apex.json
+      - name: Convergence mission qualification
+        run: node apex/mission-qualify.js > convergence.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -91,6 +93,7 @@ jobs:
             capital-v2.json
             transfer-v2.json
             apex.json
+            convergence.json
             browser.json
             browser-desktop.png
             browser-mobile.png
