@@ -14,7 +14,7 @@ async function main(){
  try{
   app=await start({port:0,backend:"thread",cognitive:true});
   for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
-  child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+  child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore",detached:true});
   exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
   const port=await until(()=>{if(child.exitCode!==null)throw Error("Chrome exited");const lines=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");return /^[0-9]+$/.test(lines[0])?Number(lines[0]):null},"Chrome debugging port");
   const target=await until(async()=>{const r=await boundedFetch("http://127.0.0.1:"+port+"/json/list");return (await r.json()).find(t=>t.type==="page"&&t.webSocketDebuggerUrl)},"Chrome page");
@@ -58,6 +58,21 @@ async function main(){
   const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
- }finally{ws?.close();if(app)await app.close();if(child&&child.exitCode===null&&child.signalCode===null){child.kill("SIGTERM");await Promise.race([exit,delay(2000)]);if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([exit,delay(2000)])}}fs.rmSync(profile,{recursive:true,force:true})}
+ }finally{
+  ws?.close();
+  try{if(app)await app.close()}finally{
+   if(child?.pid){
+    // Dedicated process group contains only the disposable trusted browser fixture.
+    const group=-child.pid;
+    const signal=s=>{try{process.kill(group,s)}catch(e){if(e.code!=="ESRCH")throw e}};
+    signal("SIGTERM");
+    await Promise.race([exit,delay(2000)]);
+    signal("SIGKILL");
+    if(child.exitCode===null&&child.signalCode===null)await Promise.race([exit,delay(2000)]);
+    if(child.exitCode===null&&child.signalCode===null)throw Error("browser termination not confirmed");
+   }
+   fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+  }
+ }
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

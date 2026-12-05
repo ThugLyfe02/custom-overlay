@@ -136,3 +136,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XI-B / Evidence-bound cognitive lab
 - Added experience-derived proposal eligibility, report-digest-bound shadow review and automatic approval invalidation on changed corpus. Training-only intent selection before holdout, internally fitted model identity, fail-closed missing session scope. Added four intelligence tests and one HTTP test.
 - Added local opt-in cognitive lab connected to actual qualification, separate graph before/after revocation, calibrated predictions, measured direct/cache/precompute timings and honest unmeasured metrics. Chrome integration and screenshot added to manifest. No production authority. CI pending.
+
+## 2026-12-05 — Phase XI-B browser teardown correction
+- Run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47506882509: 127/127 unit and integration tests passed and Chrome functional assertions completed, but CI failed when removing the temporary Chrome profile (ENOTEMPTY). Cognitive report artifact upload did not run.
+- Disposable CI browser now launches in its own process group; terminate descendants, confirm the direct child exited, then remove the profile with bounded filesystem retries. No browser assertions weakened. Requalification pending.
