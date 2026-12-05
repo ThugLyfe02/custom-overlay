@@ -67,7 +67,7 @@ class MissionRuntime{
    const final=await this.#traffic.submit(()=>run(operation,{tasks}),{critical:true});if(final.status==="CAPACITY"){record(operation,"BLOCKED",null,"CAPACITY");findings.push({domain:"operations",reason:"CAPACITY"})}else{outcomes.set(operation.id,final);if(final.status!=="RESULT")findings.push({domain:"operations",reason:final.reason});else for(const reason of challenge(operation.id,final.result.result,plan.maxLossBps))findings.push({domain:"operations",reason})}
    // Final release requires every source and every output still current.
    let valid=true;const at=this.#now();
-   try{this.#scope(s);for(const n of plan.nodes.slice(0,5))this.#gateway.read(s,plan.snapshots[n.id],at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
+   try{this.#scope(s);for(const n of plan.nodes)if(!this.#release.current(n.capability,at))throw Error("release unavailable");for(const n of plan.nodes.slice(0,5))this.#gateway.read(s,plan.snapshots[n.id],at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
    const status=!valid?"ABSTAIN":findings.length?"HOLD":"REVIEW_READY";
    const data={format:1,mode:"synthetic-convergence",mission,plan:planRef,status,findings:valid?findings:[{domain:"mission",reason:"FINAL_REVALIDATION_FAILED"}],receipts:valid?[...outcomes.values()].filter(x=>x.status==="RESULT").map(x=>({node:x.node.id,receipt:x.result.receipt})):[],productionAuthority:false};
    const dossier=this.#vault.put("receipt",data);this.#recorder.append({type:"FINISH",mission,at:this.#now(),status,dossier});return {...data,dossier};

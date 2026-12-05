@@ -256,3 +256,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## 2026-12-05 — Phase XVI-B / integrated qualification
 - Added eight tests for real cross-domain mission execution, signed provider inputs, downstream synthesis, revocation, durable recovery, duplicate protection and priority admission. Added three-mission qualification with held and clean outcomes, exact cache reuse and information-gain allocation; complete synthetic evidence archived in convergence.json. Pending CI. No real commercial validation or external actions.
+
+## 2026-12-05 — Phase XVI-C / release durability and retention inventory
+- Added optional durable release authority with fsync journal, pinned reviewer policy and replay, exact-tip recovery and revocation; two tests. Mission final gate now requires active authority for all graph nodes, including blocked ones. Added docs/CAPABILITY-REGISTER.md to track prior features, integration status and remaining dependencies; no claims of complete production coverage. Pending CI.
