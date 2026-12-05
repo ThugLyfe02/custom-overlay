@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check engine.js && node --check app.js && node --check observatory/console.js
-      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js
+      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js apex/*.test.js
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
       - run: node kernel/qualify.js > kernel.json
