@@ -1,0 +1,13 @@
+"use strict";
+const crypto=require("node:crypto");
+const digest=x=>crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
+const validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(x);
+const kinds=new Set(["signal","requirement","opportunity","revoke"]);
+function normalize(e){if(!e||!validId(e.id)||!validId(e.tenant)||!validId(e.subject)||!kinds.has(e.kind)||!Number.isSafeInteger(e.version)||e.version<1||!Number.isSafeInteger(e.observed)||e.observed<0||!Number.isSafeInteger(e.occurred)||e.occurred<0||e.occurred>e.observed)throw Error("invalid envelope");if(e.kind!=="revoke"&&(!validId(e.region)||typeof e.score!=="number"||!Number.isFinite(e.score)||e.score<0||e.score>1||!validId(e.source)))throw Error("invalid evidence");return {id:e.id,tenant:e.tenant,subject:e.subject,kind:e.kind,version:e.version,occurred:e.occurred,observed:e.observed,...(e.kind==="revoke"?{}:{region:e.region,score:e.score,source:e.source})}}
+class Projection{
+ constructor(){this.ids=new Map();this.records=new Map();this.head="0".repeat(64);this.count=0}
+ apply(raw){const e=normalize(raw),hash=digest(e),prior=this.ids.get(e.id);if(prior){if(prior!==hash)throw Error("event identity conflict");return "duplicate"}const key=e.tenant+"/"+e.subject,old=this.records.get(key);if(old&&e.version!==old.version+1||!old&&e.version!==1)throw Error("version gap or stale event");if(old&&old.kind==="revoke")throw Error("revoked subject cannot be resurrected");this.ids.set(e.id,hash);this.records.set(key,e);this.head=digest([this.head,hash]);this.count++;return "accepted"}
+ query(tenant,now,maxAge=86400000){if(!validId(tenant)||!Number.isSafeInteger(now)||!Number.isSafeInteger(maxAge)||maxAge<0)throw Error("invalid query");return [...this.records.values()].filter(e=>e.tenant===tenant&&e.kind!=="revoke"&&e.observed<=now&&now-e.observed<=maxAge).map(e=>({...e}))}
+ rank(tenant,now,maxAge){const rows=this.query(tenant,now,maxAge),requirements=rows.filter(e=>e.kind==="requirement"),signals=rows.filter(e=>e.kind==="signal");return rows.filter(e=>e.kind==="opportunity").map(e=>{const matches=requirements.filter(r=>r.region===e.region),support=signals.filter(r=>r.region===e.region),sources=new Set(support.map(s=>s.source));return {subject:e.subject,region:e.region,score:matches.length&&sources.size>=2?Math.round(1000*e.score*Math.min(...matches.map(r=>r.score))*Math.min(...support.map(s=>s.score)))/1000:null,evidence:[e.id,...matches.map(r=>r.id),...support.map(r=>r.id)],status:matches.length&&sources.size>=2?"candidate":"abstain"}}).sort((a,b)=>(b.score??-1)-(a.score??-1)||a.subject.localeCompare(b.subject))}
+}
+module.exports={Projection,normalize,digest};

@@ -1,0 +1,23 @@
+# Capability retention and integration register
+Status vocabulary: CONNECTED = exercised on the synthetic mission path; LAB = executable separate qualification or UI, not a mission dependency; BLOCKED = no authorized real integration or missing implementation. No row implies production readiness.
+| Requirement | Status | Evidence / remaining gate |
+|---|---|---|
+| PHOENIX / Ouroboros, Rust watchdog, PALIMPSEST WAL | LAB | Existing kernel CI retained; Apex coexistence benchmark, no production hypervisor |
+| NESHAMA, OMNIS, PHANTOM, adaptive layout | LAB | Existing cognitive qualification retained; no LLM/LoRA or personal telemetry |
+| SYNAPSE, ENTROPY, Cognitive Capital, Scientific Vault | LAB / CONNECTED | Vault used for every mission receipt; capital runtime remains separate; measured fusion gate remains HOLD |
+| Apex five-domain pods | CONNECTED | Actual mission inputs and output checks; eight original capabilities retained |
+| CONVERGENCE / Mission Compiler | CONNECTED | Closed six-node mission with findings-driven operations plan |
+| Traffic control / semantic breakers | CONNECTED | Bounded queue, critical reserve, failure breaker, explicit holds; no distributed scheduling |
+| Flight recorder / proof-carrying output | CONNECTED | Durable event journal, pinned signature verification before release |
+| Sovereign connector | CONNECTED offline only | Signed snapshots; no network, actual provider credentials or persistent provider version registry |
+| Cross-domain adversarial review | CONNECTED deterministic only | Per-domain checks and dissent, no independent human domain reviewers yet |
+| Intelligence Futures Exchange | LAB | Entropy estimate plus exact allocation in qualification, no adaptive live research scheduling |
+| Sovereign release | CONNECTED synthetic | Durable release journal wired into mission qualification, anchored recovery and revocation; no production key custody or deployer |
+| Staging twin | LAB | Repeated synthetic state model; actual authorized staging browser avatars BLOCKED |
+| Engineering deployment / smart-contract proof / packet capture | BLOCKED | Closed Wasm verification and metadata only; no live deployment or actual formal proof |
+| Live data feeds / SEC filings / market scanners | BLOCKED | Synthetic risk and payoff models only; requires authorized provider |
+| Shader / 3D / real eye tracking | BLOCKED | Closed spatial layout and contrast only; no monitoring or arbitrary shader execution |
+| Public-record research / narrative feeds | BLOCKED | Synthetic organization IDs only; no person monitoring |
+| Real redlines / email / calendar / CRM / webhooks | BLOCKED | Structured clause comparison and draft DAG only; real adapters need explicit authority |
+| Production Maverick integration, private data, independent keys | BLOCKED | Repo public; no proprietary data or credentials; private staging access and review required |
+This file is append/revise with Git history; retain all previous qualification suites. Each future milestone must update affected rows and explicitly distinguish executable evidence from proposed capability.

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0b0d"><title>Mav Sovereign Overlay | Kernel Observatory</title><link rel="stylesheet" href="./console.css"></head>
+<body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">A</span><div><span class="kicker">MAV SOVEREIGN OVERLAY</span><strong>AEGIS / OBSERVATORY</strong></div></div><div class="top-right"><span class="boundary">SYNTHETIC LOCAL RUNTIME</span><a href="/cognition/">Cognitive evolution ↗</a><a href="../index.html">Mission Control ↗</a></div></header>
+<main>
+<section class="intro"><div><div class="kicker">CONTROL PLANE / PHOENIX</div><h1>Resilience, <em>measured.</em></h1><p>Observe actual local kernel decisions, verified quorum, reserve-cell capacity and evidence history. No connection to Maverick production.</p></div><div class="status-block"><span id="connection" role="status">CONNECTING</span><span id="last-sync">Awaiting local evidence</span><button id="pause" type="button">Pause updates</button></div></section>
+<section class="metrics" aria-label="Runtime metrics">
+<article><div class="kicker">READY VOTERS</div><strong id="voters">—</strong><small>Minimum 2 for commit</small></article>
+<article><div class="kicker">WARM RESERVES</div><strong id="spares">—</strong><small>Non-voting capacity</small></article>
+<article><div class="kicker">VERIFIED SEQUENCE</div><strong id="sequence">—</strong><small>Canonical state transitions</small></article>
+<article><div class="kicker">LAST DECISION</div><strong id="latency">—</strong><small id="last-decision">No recorded decision</small></article>
+</section>
+<div class="layout">
+<section class="panel topology"><div class="panel-head"><div><div class="kicker">01 / RESOURCE POSTURE</div><h2>Cell constellation</h2></div><span id="backend" class="chip">UNKNOWN</span></div><div id="cells" class="cells" aria-label="Ready voter and reserve counts"></div><div class="rule"></div><dl class="details"><div><dt>Active voting cells</dt><dd id="active">—</dd></div><div><dt>Owned cells / budget</dt><dd id="budget">—</dd></div><div><dt>Pending runtime tasks</dt><dd id="tasks">—</dd></div><div><dt>Scenario status</dt><dd id="demo">—</dd></div></dl><p class="note">Topology shows aggregate counts, not fabricated per-worker identity or liveness.</p></section>
+<section class="panel"><div class="panel-head"><div><div class="kicker">02 / EVIDENCE FRESHNESS</div><h2>Service observations</h2></div><span class="chip">10s FRESHNESS</span></div><div id="services" class="services"><p class="note">Waiting for a verified snapshot.</p></div><p class="note">These are synthetic observations, never permission or availability proof for the real platform.</p></section>
+</div>
+<section class="panel ledger"><div class="panel-head"><div><div class="kicker">03 / FORENSIC TRACE</div><h2>Decisions &amp; containment</h2></div><span class="chip">LAST 48 EVENTS</span></div><div class="table-wrap"><table><thead><tr><th scope="col">Seq</th><th scope="col">Event</th><th scope="col">Attempt</th><th scope="col">Outcome</th><th scope="col">Duration</th></tr></thead><tbody id="audit"><tr><td colspan="5">No current evidence.</td></tr></tbody></table></div></section>
+<section class="panel evidence"><div><div class="kicker">04 / CHECKPOINT INTEGRITY</div><h2>Verified chain tip</h2><code id="head">—</code></div><dl class="details"><div><dt>Checkpoint</dt><dd id="checkpoint">—</dd></div><div><dt>Retained events</dt><dd id="retained">—</dd></div><div><dt>Durability</dt><dd id="durability">—</dd></div></dl></section>
+<section class="panel time-machine" aria-labelledby="history-title">
+<div class="panel-head"><div><div class="kicker">05 / PALIMPSEST</div><h2 id="history-title">Reconstruct the past</h2></div><span class="chip">READ-ONLY REPLAY</span></div>
+<p class="note">Inspect an exact retained verified state. Recorded statuses are historical observations, not current service health. Replay never changes the runtime.</p>
+<div class="history-controls"><div class="history-range"><label for="history-sequence">Retained sequence: <output id="history-selected" for="history-sequence">—</output></label><input type="range" id="history-sequence" min="0" max="0" value="0" disabled><span id="history-bounds" class="note">Awaiting live bounds</span></div><button id="history-inspect" type="button" disabled>Inspect historical state</button></div>
+<p id="history-status" role="status" class="note">No historical state selected.</p>
+<div id="history-state" class="history-state"></div>
+<dl class="details history-proof"><div><dt>Historical chain tip</dt><dd><code id="history-head">—</code></dd></div><div><dt>Historical state digest</dt><dd><code id="history-digest">—</code></dd></div></dl>
+</section>
+<footer>AEGIS / local demonstration · Read-only HTTP surface · No production mutation authority · No external services</footer>
+</main><script src="./console.js"></script></body></html>

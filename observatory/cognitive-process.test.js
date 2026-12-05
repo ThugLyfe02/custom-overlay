@@ -1,0 +1,4 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),{runCognition}=require("./cognitive-process");
+test("cognition qualification executes in a distinct process and exposes aggregate evidence only",async()=>{const job=runCognition();assert.notEqual(job.pid,process.pid);const report=await job.promise;assert.equal(report.canonical.vaultRecovered,true);assert.equal(report.canonical.qualification.cases,1024);assert.equal(report.transfer.transfer.baseline.groups,32);assert.equal(Object.hasOwn(report.transfer,"corpora"),false);assert.equal(Object.hasOwn(report.canonical,"scientificEvidence"),false);assert.equal(report.productionPromotion,false)});
+test("cognition job cancellation fails closed",async()=>{const job=runCognition();job.cancel();await assert.rejects(job.promise,/cancelled|incomplete/)});

@@ -1,0 +1,14 @@
+# AEGIS HYPERVISOR / ANTIBODY / GENESIS
+Status: executable synthetic qualification extensions, no production connection.
+
+## Process boundary
+Phoenix can use separately spawned known-good Node subprocesses with a versioned IPC handshake, minimal environment, bounded heap settings and explicit exit/timeout handling. The host retains authoritative state, two verified votes and no production authority. Subprocesses are trusted code; this is address-space isolation, not a Wasm/Docker capability sandbox, cgroup limit or complete security boundary. No arbitrary commands or candidate source files are accepted. Linux Rust qualification watchdog runs fixed allowlisted local scripts in dedicated process groups, observes child status independently of JavaScript, kills the group at deadline and reaps the direct child. It is a qualification supervisor, not yet a persistent production watchdog. Success, child failure and real CPU-bound hang are exercised in CI. Process runtime itself remains supervised by the Node host.
+
+## ANTIBODY
+An incident descriptor is captured only when an actual synthetic receipt and matching decision/fault audit evidence exist. Fingerprint includes backend, injected plan, expected decision and observed classifications. Duplicate observations accumulate counts, catalog is bounded, no generated executable patches. Process qualification injects five individual failures and a two-cell no-quorum case, generates a catalog and replays all six, requiring repeated results. This captures reproducible failure cases, not a general incident prediction system. The catalog is exported in CI artifacts; permanent repository regression fixtures still require reviewed inclusion.
+
+## GENESIS / JANUS / CASSANDRA
+A typed closed AST language permits only comparisons, Boolean logic, subtraction and approved freshness inputs. It enforces node/depth/type/field budgets and clones the candidate. No eval, arbitrary source, tool invocation, network or production mutation. Seven built-in candidate expressions compete against an independently written freshness oracle over 4,396 synthetic cases (300 edge cases plus 4,096 seeded). Three equivalent variants should pass; four deliberately flawed variants must fail. CI asserts this and records counterexamples. The independent oracle is narrow; shared specification errors remain possible. Passing the harness makes a candidate eligible for human review only. No production promotion or arbitrary AI-generated code execution.
+
+## Resource and authority
+Preserve fixed five-cell budget, single-flight state decisions, bounded histories, explicit freshness and no production authority. Actual Wasm capability sandbox, signed release governance, OS resource enforcement, live private staging, process-level checkpoint recovery drills and integration remain outstanding.
