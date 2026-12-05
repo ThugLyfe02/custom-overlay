@@ -186,3 +186,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added durable capital journal, exact-tip recovery, signed independent tribunal, terminal lifecycle, scientific qualification records, conservative depreciation, bounded positive-value allocation, matched cross-domain evidence ablation and skill consolidation using existing Synapse.
 - Added nine tests and integrated qualification with 1,024 composition cases and 512 constructed transfer cases, negative-value experiment retained, signed quorum and durable restore. capital.json included in manifest. Pending CI. Work units are modeled, not actual savings. See docs/CAPITAL.md.
 - No live deployment, trusted production keys or external data; repository public.
+
+## 2026-12-05 — Phase XIII-B / Pinned tribunal and cognitive twin
+- Registry now pins the tribunal at open, records policy digest and signed receipts, and independently re-verifies historic signatures at their recorded event time. Substituted keys or missing pins fail closed. No live key custody or automatic pin rotation.
+- Added 1,400 seeded synthetic scenarios across seven evidence/permission/decay regimes, checks deterministic routing against an explicit expected outcome and always-execute comparator. Two additional tests. Pending CI. No empirical market or user prediction claims.

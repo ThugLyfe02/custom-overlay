@@ -1,6 +1,6 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path");
-const {id,integer,strict,digest}=require("./scope"),{hash}=require("./tribunal");
+const {id,integer,strict,digest}=require("./scope"),{hash,Tribunal}=require("./tribunal");
 const GENESIS="0".repeat(64),MAX_BYTES=16*1024*1024;
 function syncDir(dir){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
 function writeAll(fd,data){let n=0;while(n<data.length){const w=fs.writeSync(fd,data,n,data.length-n);if(w<=0)throw Error("short registry write");n+=w}}
@@ -16,8 +16,8 @@ function event(raw){
   if(!strict(raw,["type","asset","at","report","corpus","cases","mismatches","netUnits","eligible"])||!hash(raw.report)||!hash(raw.corpus)||!integer(raw.cases)||raw.cases<1||!integer(raw.mismatches)||raw.mismatches>raw.cases||!Number.isSafeInteger(raw.netUnits)||typeof raw.eligible!=="boolean"||raw.eligible!==(raw.mismatches===0&&raw.netUnits>0))throw Error("invalid qualification evidence");
   return {...common,report:raw.report,corpus:raw.corpus,cases:raw.cases,mismatches:raw.mismatches,netUnits:raw.netUnits,eligible:raw.eligible};
  case"REVIEW":
-  if(!strict(raw,["type","asset","at","report","reviewDigest","status","expiresAt"])||!hash(raw.report)||!hash(raw.reviewDigest)||!["SHADOW_APPROVED","REJECTED"].includes(raw.status)||!integer(raw.expiresAt)||raw.expiresAt<=raw.at)throw Error("invalid review receipt");
-  return {...common,report:raw.report,reviewDigest:raw.reviewDigest,status:raw.status,expiresAt:raw.expiresAt};
+  if(!strict(raw,["type","asset","at","report","reviewDigest","status","expiresAt","policyDigest","receipts"])||!hash(raw.report)||!hash(raw.reviewDigest)||!hash(raw.policyDigest)||!Array.isArray(raw.receipts)||raw.receipts.length>16||!["SHADOW_APPROVED","REJECTED"].includes(raw.status)||!integer(raw.expiresAt)||raw.expiresAt<=raw.at)throw Error("invalid review receipt");
+  return {...common,report:raw.report,reviewDigest:raw.reviewDigest,status:raw.status,expiresAt:raw.expiresAt,policyDigest:raw.policyDigest,receipts:structuredClone(raw.receipts)};
  default:
   if(!strict(raw,["type","asset","at","reason"])||!["TTL","DEPENDENCY","UNSAFE","REPLACED","NO_BENEFIT"].includes(raw.reason))throw Error("invalid terminal event");
   return {...common,reason:raw.reason};
@@ -42,10 +42,11 @@ function reduce(state,e){
  return {assets,experiments,lastAt:e.at};
 }
 class CapitalRegistry{
- #fd=null;#lock=null;#dir;#state=initial();#head=GENESIS;#seq=0;#bytes=0;#poisoned=false;#max;
- constructor(directory,{maxEvents=4096,expectedAnchor=null}={}){
+ #fd=null;#lock=null;#dir;#state=initial();#head=GENESIS;#seq=0;#bytes=0;#poisoned=false;#max;#tribunal;
+ constructor(directory,{maxEvents=4096,expectedAnchor=null,tribunal=null}={}){
   if(!integer(maxEvents)||maxEvents<1||maxEvents>10000)throw Error("invalid registry budget");
-  this.#max=maxEvents;this.#dir=fs.realpathSync(directory);const file=path.join(this.#dir,"capital.wal");
+  if(tribunal!==null&&!(tribunal instanceof Tribunal))throw Error("invalid pinned tribunal");
+  this.#tribunal=tribunal;this.#max=maxEvents;this.#dir=fs.realpathSync(directory);const file=path.join(this.#dir,"capital.wal");
   this.#lock=fs.openSync(path.join(this.#dir,"capital.lock"),"wx",0o600);
   try{
    fs.writeFileSync(this.#lock,String(process.pid));fs.fsyncSync(this.#lock);syncDir(this.#dir);
@@ -56,29 +57,36 @@ class CapitalRegistry{
    for(const line of b.toString("utf8").split("\n").slice(0,-1)){
     const x=JSON.parse(line),e=event(x.event),next={sequence:this.#seq+1,previous:this.#head,event:e};
     if(this.#seq>=this.#max||!strict(x,["sequence","previous","event","hash"])||x.sequence!==next.sequence||x.previous!==next.previous||x.hash!==digest(next))throw Error("registry integrity failure");
+    if(e.type==="REVIEW")this.#verifyReview(e);
     this.#state=reduce(this.#state,e);this.#head=x.hash;this.#seq++;
    }
    this.#bytes=b.length;
    if(expectedAnchor!==null&&(expectedAnchor.sequence!==this.#seq||expectedAnchor.head!==this.#head))throw Error("registry anchor mismatch");
   }catch(e){this.close();throw e}
  }
+ #verifyReview(e){
+  const a=this.#state.assets.get(e.asset),t=this.#tribunal;
+  if(!a||!t||t.policyDigest()!==e.policyDigest)throw Error("review policy pin mismatch");
+  const r=t.decide({asset:e.asset,report:e.report,author:a.author,now:e.at,receipts:e.receipts});
+  if(r.status!==e.status||r.reviewDigest!==e.reviewDigest||r.expiresAt!==e.expiresAt)throw Error("review replay mismatch");
+ }
  #ready(){if(this.#fd===null||this.#poisoned)throw Error("registry unavailable; reconcile")}
  #append(raw){
-  this.#ready();const e=event(raw),state=reduce(this.#state,e),next={sequence:this.#seq+1,previous:this.#head,event:e},record={...next,hash:digest(next)},b=Buffer.from(JSON.stringify(record)+"\n");
+  this.#ready();const e=event(raw);if(e.type==="REVIEW")this.#verifyReview(e);const state=reduce(this.#state,e),next={sequence:this.#seq+1,previous:this.#head,event:e},record={...next,hash:digest(next)},b=Buffer.from(JSON.stringify(record)+"\n");
   if(this.#seq>=this.#max||this.#bytes+b.length>MAX_BYTES)throw Error("registry capacity; export required");
   try{writeAll(this.#fd,b);fs.fsyncSync(this.#fd)}catch(e){this.#poisoned=true;throw e}
   this.#state=state;this.#head=record.hash;this.#seq++;this.#bytes+=b.length;return structuredClone(record);
  }
  register(raw){return this.#append({...raw,type:"REGISTER"})}
  qualify(raw){return this.#append({...raw,type:"QUALIFY"})}
- review(asset,{tribunal,receipts,at}){
+ review(asset,{receipts,at}){
   this.#ready();const a=this.#state.assets.get(asset);
   if(!a||a.status!=="QUALIFIED")throw Error("asset not qualified");
   // Only the configured Tribunal implementation may issue the durable review.
-  const {Tribunal}=require("./tribunal");if(!(tribunal instanceof Tribunal))throw Error("tribunal required");
+  const tribunal=this.#tribunal;if(!tribunal)throw Error("pinned tribunal required");
   const result=tribunal.decide({asset,report:a.report,author:a.author,now:at,receipts});
   if(result.status==="INSUFFICIENT_REVIEW")return result;
-  this.#append({type:"REVIEW",asset,at,report:a.report,reviewDigest:result.reviewDigest,status:result.status,expiresAt:result.expiresAt});return result;
+  this.#append({type:"REVIEW",asset,at,report:a.report,reviewDigest:result.reviewDigest,status:result.status,expiresAt:result.expiresAt,policyDigest:tribunal.policyDigest(),receipts});return result;
  }
  posture(asset,{now,dependencyEpoch}){
   this.#ready();const a=this.#state.assets.get(asset);

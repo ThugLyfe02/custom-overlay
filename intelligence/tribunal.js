@@ -12,7 +12,7 @@ function key(x,kind){const k=x?.type===kind?x:kind==="private"?createPrivateKey(
 const bytes=x=>Buffer.from(DOMAIN+JSON.stringify(payload(x)));
 function signReview(x,privateKey){const p=payload(x);return {payload:p,signature:sign(null,bytes(p),key(privateKey,"private")).toString("base64")}}
 class Tribunal{
- #pins=new Map();#quorum;
+ #pins=new Map();#quorum;#policyDigest;
  constructor({reviewers,quorum=2}){
   if(!Array.isArray(reviewers)||reviewers.length<2||reviewers.length>16||!integer(quorum)||quorum<2||quorum>reviewers.length)throw Error("invalid tribunal configuration");
   const fingerprints=new Set();
@@ -23,7 +23,9 @@ class Tribunal{
    fingerprints.add(f);this.#pins.set(r.id,k);
   }
   this.#quorum=quorum;
+  this.#policyDigest=digest({quorum,reviewers:[...this.#pins].map(([id,k])=>({id,key:k.export({type:"spki",format:"der"}).toString("hex")})).sort((a,b)=>a.id.localeCompare(b.id))});
  }
+ policyDigest(){return this.#policyDigest}
  decide({asset,report,author,now,receipts}){
   if(!hash(asset)||!hash(report)||!id(author)||!integer(now)||!Array.isArray(receipts)||receipts.length>16)throw Error("invalid tribunal request");
   const seen=new Set(),approved=[];
