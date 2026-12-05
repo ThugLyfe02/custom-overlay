@@ -118,8 +118,11 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("apex-release").textContent'),"VERIFIED");
   await c.evaluate('document.getElementById("hud-launch").click();document.querySelector("[data-hud-context=context-risk]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true}))');
   assert.ok(await c.evaluate('document.getElementById("hud-xray-data").textContent.includes("MIDAS")&&document.getElementById("hud-xray-data").textContent.includes("4096")'));
-  await c.evaluate('document.querySelector("[data-hud-context=context-legal]").focus()');
+  await c.evaluate('document.querySelector("[data-hud-context=context-legal]").focus({preventScroll:true})');
+  await until(()=>c.evaluate('document.activeElement?.dataset.hudContext==="context-legal"&&document.getElementById("hud-xray-data").textContent.includes("Human review required")'),"keyboard legal context");
+  await c.evaluate('document.querySelector("[data-hud-context=context-risk]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true}))');
   assert.ok(await c.evaluate('document.getElementById("hud-xray-data").textContent.includes("Human review required")'));
+  assert.equal(await c.evaluate('document.getElementById("hud-inspect-history").disabled'),true);
   assert.ok(await c.evaluate('document.getElementById("hud-xray-data").textContent.includes("Historical qualification")'));
   fs.writeFileSync("hud-context.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.getElementById("hud-close").click()');

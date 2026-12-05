@@ -10,7 +10,7 @@
   if(!model.SERVICES.includes(name)&&!contexts.has(name))return;selected=name;services.value=name;renderXray();
  }
  function renderXray(){
-  const root=$("hud-xray-data");root.replaceChildren();$("hud-inspect-history").disabled=!evidence;
+  const root=$("hud-xray-data");root.replaceChildren();$("hud-inspect-history").disabled=!evidence||contexts.has(selected);
   if(contexts.has(selected)){const c=contexts.get(selected);root.append(row("Historical qualification",c.label,"No current health or operational authority"));for(const [label,value] of c.rows)root.append(row(label,value));return}
   if(!evidence||!selected){root.append(el("p","No registered evidence selected.","note"));return}
   const x=evidence.projection.services[selected];if(!x)return;
@@ -54,12 +54,29 @@
  function stopPoll(){pollGeneration++;pollAbort?.abort();clearTimeout(pollTimer)}
  async function poll(){if(!standalone||shell.hidden||document.hidden)return;const g=++pollGeneration,c=new AbortController();pollAbort=c;const deadline=setTimeout(()=>c.abort(),2500);try{const res=await fetch("/api/observatory/v1",{signal:c.signal,cache:"no-store",credentials:"omit"});if(!res.ok)throw Error("unavailable");const d=await res.json();if(g!==pollGeneration)return;if(d.productionAuthority!==false||!d.health?.ready||!d.integrity||!d.projection)throw Error("unavailable");window.dispatchEvent(new CustomEvent("mav-hud-evidence",{detail:d}))}catch{if(g===pollGeneration)clear("No current kernel evidence")}finally{clearTimeout(deadline);if(g===pollGeneration&&!shell.hidden&&!document.hidden)pollTimer=setTimeout(poll,1000)}}
  function open(){shell.hidden=false;launch.setAttribute("aria-expanded","true");bounds();renderXray();selectTab(tab);if(standalone)poll();$("hud-close").focus()}
- function close(){stopPoll();shell.hidden=true;launch.setAttribute("aria-expanded","false");clearDiff("HUD closed.");rsiGeneration++;launch.focus()}
+ function close(){stopPoll();if(standalone)clear("Current kernel evidence disconnected");shell.hidden=true;launch.setAttribute("aria-expanded","false");clearDiff("HUD closed.");rsiGeneration++;launch.focus()}
  launch.addEventListener("click",()=>shell.hidden?open():close());$("hud-close").addEventListener("click",close);
  shell.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close()}});
  for(const b of shell.querySelectorAll("[data-hud-tab]"))b.addEventListener("click",()=>selectTab(b.dataset.hudTab));
- services.addEventListener("change",()=>inspect(services.value));const target=e=>{if(shell.hidden||tab!=="xray")return;const n=e.target.closest?.("#services [data-hud-service]"),c=e.target.closest?.("#cog-report [data-hud-context]");if(c&&contexts.has(c.dataset.hudContext))inspect(c.dataset.hudContext);else if(n&&evidence)inspect(n.dataset.hudService)};
- document.addEventListener("pointerover",target);document.addEventListener("focusin",target);
+ services.addEventListener("change",()=>inspect(services.value));
+ function registered(element){
+  const c=element?.closest?.("#cog-report [data-hud-context]"),n=element?.closest?.("#services [data-hud-service]");
+  if(c&&contexts.has(c.dataset.hudContext))return c.dataset.hudContext;
+  if(n&&evidence)return n.dataset.hudService;
+  return null;
+ }
+ // A keyboard-focused registered surface has priority over incidental
+ // pointer-enter events produced by scrolling it into view.
+ function target(e){
+  if(shell.hidden||tab!=="xray")return;
+  const name=registered(e.target);if(!name)return;
+  if(e.type==="pointerover"&&registered(document.activeElement))return;
+  inspect(name);
+ }
+ document.addEventListener("pointerover",target);
+ document.addEventListener("focus",target,true);
+ document.addEventListener("focusin",target);
+ document.addEventListener("click",target);
  $("hud-inspect-history").addEventListener("click",()=>{selectTab("timeline");compare()});
  for(const id of ["hud-from","hud-to"])$(id).addEventListener("input",()=>{const a=$("hud-from"),b=$("hud-to");if(Number(a.value)>Number(b.value)){if(id==="hud-from")b.value=a.value;else a.value=b.value}put("hud-from-label",a.value);put("hud-to-label",b.value);clearDiff("Verify selected range.")});$("hud-diff").addEventListener("click",compare);$("hud-gpu").addEventListener("hud-graph-lost",()=>{if(evidence)renderGraph()});
  function cancelSimulation(){job++;worker?.terminate();worker=null;clearTimeout(deadline);$("hud-run").disabled=false}

@@ -366,3 +366,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XX-E / Shared contextual HUD
 - 4fd2fcc65fd1906c5c5514be1c9541ec579cf66f passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47584885468: 250 tests, real Chrome software WebGL, actual captured export payload and independent replay, 37-file manifest.
 - Added shared HUD template on kernel and cognition pages; typed context adapter projects explicit actual NESHAMA, MIDAS, THEMIS, Convergence and recovery summaries without raw private fields. Registered focus/hover, historical-vs-current separation and open-only kernel polling. One test, browser checks and hud-context.png in manifest. Pending CI. No production embed or general screen scraping.
+
+## 2026-12-05 — Phase XX-F / Context interaction correction
+- Shared HUD run 47585090172 passed 251/251 unit/integration tests but failed the new real Chrome keyboard legal-context assertion after pointer selection. No full qualification claim or screenshot artifact for that head.
+- Added capture-phase focus handling, explicit click selection, keyboard focus precedence over incidental scroll-induced pointer-enter, context-specific history shortcut denial and current-evidence clearing on standalone close. Chrome now verifies active legal focus and that pointer events do not override it. Requalification pending.
