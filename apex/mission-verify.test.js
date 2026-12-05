@@ -6,3 +6,5 @@ test("complete mission package is independently replayed and tamper evidence fai
  const missing=structuredClone(report);missing.flightLog.pop();assert.throws(()=>verifyPackage(missing));
  const altered=structuredClone(report);altered.evidence[0].dossier.findings=[];assert.throws(()=>verifyPackage(altered));
 });
+
+test("independent verifier requires exact external key and anchor pins when configured",async()=>{const report=await qualify();const pins={publicKeys:report.publicKeys,flightAnchor:report.anchor,releaseAnchor:report.releaseAnchor};assert.equal(verifyPackage(report,{pins}).verified,true);assert.throws(()=>verifyPackage(report,{pins:{...pins,flightAnchor:{...pins.flightAnchor,sequence:1}}}),/external flight anchor/);assert.throws(()=>verifyPackage(report,{pins:{...pins,publicKeys:{...pins.publicKeys,proof:"not the pinned key"}}}),/external key pins/)});

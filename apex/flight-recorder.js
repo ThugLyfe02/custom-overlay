@@ -17,7 +17,7 @@ function apply(state,e){
  else {
   if(!prior||prior.status!=="RUNNING")throw Error("mission not running");
   if(e.type==="STEP"){if(prior.steps.has(e.node)||prior.steps.size>=prior.budget)throw Error("duplicate or excessive step");prior.steps.set(e.node,e)}
-  else{prior.status=e.status;prior.dossier=e.dossier}
+  else{if(prior.steps.size!==prior.budget)throw Error("incomplete mission cannot finish");if(e.status==="REVIEW_READY"&&[...prior.steps.values()].some(step=>step.status!=="RESULT"))throw Error("review-ready requires complete results");prior.status=e.status;prior.dossier=e.dossier}
  }
  state.lastAt=e.at;
 }

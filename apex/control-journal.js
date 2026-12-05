@@ -62,6 +62,8 @@ class ControlJournal{
  dependency(name){this.#ready();return this.#state.dependencies.get(name)??1}
  advance(id,version){this.#append({type:"DEPENDENCY",id,version})}
  pinGateway(policy){this.#ready();if(this.#state.gateway===null)this.#append({type:"GATEWAY",policy});else if(this.#state.gateway!==policy)throw Error("gateway policy pin mismatch")}
+ snapshot(stream){this.#ready();const p=this.#state.snapshots.get(stream);return p?{...p}:null}
+ snapshotCount(){this.#ready();return this.#state.snapshots.size}
  accept(stream,version,digest){
   this.#ready();const prior=this.#state.snapshots.get(stream);
   if(prior&&version===prior.version&&digest===prior.digest)return false;

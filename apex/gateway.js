@@ -33,9 +33,9 @@ class SnapshotGateway{
   if(p.scopeDigest!==scopeKey(s)||now<p.issuedAt||now>=p.expiresAt)throw Error("snapshot scope or freshness mismatch");
   const sig=typeof envelope.signature==="string"?Buffer.from(envelope.signature,"base64"):Buffer.alloc(0);
   if(sig.length!==64||sig.toString("base64")!==envelope.signature||!verify(null,bytes(p),provider.key,sig))throw Error("snapshot signature invalid");
-  const k=canonicalDigest([p.scopeDigest,p.provider,p.capability]),d=canonicalDigest(p),prior=this.#latest.get(k);
+  const k=canonicalDigest([p.scopeDigest,p.provider,p.capability]),d=canonicalDigest(p),prior=this.#control?this.#control.snapshot(k):this.#latest.get(k);
   if(prior&&(p.version<prior.version||p.version===prior.version&&prior.digest!==d))throw Error("snapshot rollback or equivocation");
-  if(!prior&&this.#latest.size>=this.#limit)throw Error("snapshot capacity");
+  if(!prior&&(this.#control?this.#control.snapshotCount():this.#latest.size)>=this.#limit)throw Error("snapshot capacity");
   if(this.#control)this.#control.accept(k,p.version,d);
   this.#latest.set(k,{version:p.version,digest:d});
   return {provider:p.provider,capability:p.capability,version:p.version,input:structuredClone(p.input),digest:d,expiresAt:p.expiresAt,productionAuthority:false};

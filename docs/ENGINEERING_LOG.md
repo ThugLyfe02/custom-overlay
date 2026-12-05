@@ -282,3 +282,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVII / Sovereign control continuity
 - Prior head f485ab45a3f421e26438353a8a7c2ecb161f4596 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581480515.
 - Added fsync control journal for durable cold-pod charges, dependency versions and signed snapshot watermarks, pinned compute/provider policy, anchored recovery, and optional external mission verifier pins. Wired optional store into existing matrix/gateway; three new tests exercise actual pod execution, restart budget, source rollback and corrupt history. Pending CI. No live integration; memory cache and provider breakers remain process-local.
+
+## 2026-12-05 — Phase XVII-B / integrated continuity and disclosure model checking
+- Connected durable control journal to the existing Convergence qualification, including exact-tip restart, rejected old signed snapshot, retained spending and no compute after revoke. Existing reference fixtures retained. Enforced configured persistent snapshot capacity and complete flight settlement before final status.
+- Added exhaustive finite authorization-state exploration over all modeled actors/actions, four intentional mutants, reproducible counterexample paths and CI evidence; added explicit external verifier pin tests. Pending CI. Finite synthetic state model only, not actual Maverick IAM verification.

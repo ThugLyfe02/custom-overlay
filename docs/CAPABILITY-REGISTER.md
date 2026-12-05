@@ -25,3 +25,5 @@ This file is append/revise with Git history; retain all previous qualification s
 Phase XVI retention: CI rejects tracked-file deletions relative to e122c7086f68681bdfdcd8fb6dd6b94d19ce812b. Independent artifact replay verifies the complete three-mission synthetic evidence chain; coverage of earlier requirements remains as listed above.
 
 Phase XVII: durable control journal connected as optional matrix/gateway mode. Restart-safe compute charges, dependency versions and provider watermarks now have dedicated tests; provider circuit state and cache remain process-local. External verifier pins supported; no actual independent custody configured.
+
+Phase XVII-B: control continuity exercised in Convergence qualification; disclosure twin now explores every reachable abstract state for the modeled transition rules, with negative mutants. Real staging remains blocked.
