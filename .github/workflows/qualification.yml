@@ -118,6 +118,9 @@ jobs:
             apex-desktop.png
             convergence-desktop.png
             resilience-desktop.png
+            hud-telemetry.png
+            hud-canvas.png
+            hud-mobile.png
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

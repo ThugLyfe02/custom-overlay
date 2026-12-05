@@ -24,11 +24,11 @@
  }
  async function compare(){
   if(!evidence||shell.hidden)return;const from=Number($("hud-from").value),to=Number($("hud-to").value);
-  clearDiff("Verifying retained states…");const g=diffGeneration,c=new AbortController();diffController=c;
+  clearDiff("Verifying retained states…");const g=diffGeneration,c=new AbortController();diffController=c;const timeout=setTimeout(()=>c.abort(),2500);
   try{const r=await fetch("/api/observatory/v1/diff/"+from+"/"+to,{signal:c.signal,cache:"no-store",credentials:"omit"});if(!r.ok)throw Error("unavailable");const v=await r.json();if(g!==diffGeneration||!evidence||shell.hidden)return;
    if(v.mode!=="synthetic-historical-diff"||v.productionAuthority!==false||v.from!==from||v.to!==to||!Array.isArray(v.changes)||v.changes.length!==8||!/^([a-f0-9]{64})$/.test(v.fromHash)||!/^([a-f0-9]{64})$/.test(v.toHash)||from<evidence.integrity.checkpointSequence)throw Error("invalid diff");
    const root=$("hud-diff-results"),changed=v.changes.filter(x=>x.changed);put("hud-diff-status","HISTORICAL · "+changed.length+" changed services · "+from+" → "+to);for(const x of changed)root.append(row(x.service,x.before.status.toUpperCase()+" → "+x.after.status.toUpperCase(),"Version "+x.before.version+" → "+x.after.version));root.append(row("From state hash",v.fromHash),row("To state hash",v.toHash));
-  }catch{if(g===diffGeneration)clearDiff("Historical comparison unavailable.")}finally{if(diffController===c)diffController=null}
+  }catch{if(g===diffGeneration)clearDiff("Historical comparison unavailable.")}finally{clearTimeout(timeout);if(diffController===c)diffController=null}
  }
  function renderGraph(){
   const root=$("hud-events");root.replaceChildren();

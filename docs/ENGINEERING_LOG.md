@@ -351,3 +351,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XX / AEGIS Field HUD
 - Prior documentation head dbdda835b16165700d5274134391473421c8ace6 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47583873668.
 - Added dismissible Field HUD to existing Observatory: registered contextual evidence, fixed WebGL aggregate topology and fallback, current audit/RSI qualification, same-packet read-only time diff, bounded local scenario worker, exact command parser, opt-in local-only speech and transcript confirmation, local branch/draft tray and export. Added monotonic auditSequence preserving legacy canonical decision sequence. Four tests for simulation parity, command boundary, audit identity, read-only diff. Pending CI. No real Mav DOM/pixel capture, remote speech, actual pitch analysis, unrestricted agent actions or production authority.
+
+## 2026-12-05 — Phase XX-B / HUD browser qualification
+- Added real Chrome checks for registered X-ray, live observed telemetry, renderer status, verified time diff, unsupported command refusal, actual worker stress branches, local draft tray, branch selection, close/cleanup and mobile bounds. Three screenshots in signed ephemeral manifest. Added comparison fetch deadline. Pending CI. No speech capture in headless CI or hardware GPU certification.
