@@ -161,3 +161,8 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added closed typed SYNAPSE DAG compiler with common subexpression elimination; explicit metacognitive routing; skill lifecycle expiry, quarantine and retirement; matched dividend accounting with overhead, no fabricated tokens/cost; bounded counterfactual memory.
 - Added 15 regression tests and integrated 1,024-case matched composition scenario with contradiction and invalidation assertions; compounding.json bound to qualification manifest. Pending CI at commit time. See docs/COMPOUNDING.md.
 - Limits: synthetic local in-memory registry, source IDs not independent authenticated sources, trusted scope/reviewer callbacks, fixed pure operations, no external retrieval or real model training, no release authority.
+
+## 2026-12-05 — Phase XII-B / integrated execution and dependency hardening
+- Added synthetic CognitiveRuntime gate: exact corpus-bound proposal, independent reviewer callback, fixed scope/subject/permission and evidence epoch binding, no release without current corroboration and lifecycle, paired reference/candidate evaluation, explicit abstention on conflict, duplicate trace and expiry. No production execution or external tools.
+- Bounded and memoized evidence ancestry traversal; permanent lifecycle expiry after observed dependency/TTL invalidation. Updated tests to cover monotonic expiration. Four additional runtime tests. CI pending.
+- Qualification and shadow evaluation cost remains separate from actual production economics; real reviewer signatures and trusted source identity remain prerequisites.

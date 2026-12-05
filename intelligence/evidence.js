@@ -2,7 +2,7 @@
 const {id,integer,strict,digest,scope,scopeKey}=require("./scope");
 const DOMAINS=new Set(["real-estate","civil-engineering","cybersecurity","game-theory","finance","law","ui","physics","jurisprudence"]);
 const CLAIMS=new Set(["complete","fresh","corroborated","eligible"]);
-const MAX_TIME=Number.MAX_SAFE_INTEGER;
+const MAX_DEPTH=32;
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const readContext=x=>scope(x);
 function record(raw){
@@ -30,12 +30,16 @@ class EvidenceStore{
   return p;
  }
  #ref(r){return {id:r.id,revision:r.revision,digest:digest(r)}}
- #current(p,ref,asOf,stack=new Set()){
+ #current(p,ref,asOf,stack=new Set(),memo=new Map()){
+  if(stack.size>=MAX_DEPTH)return null;
+  const key=ref.id+":"+ref.revision+":"+ref.digest;
+  if(stack.has(ref.id))return null;
+  if(memo.has(key))return memo.get(key);
   if(!p||p.revoked.has(ref.id)||stack.has(ref.id))return null;
   const r=p.records.get(ref.id)?.at(-1);
   if(!r||r.revision!==ref.revision||digest(r)!==ref.digest||r.knownAt>asOf||r.expiresAt<=asOf)return null;
   const next=new Set(stack);next.add(r.id);
-  return r.dependencies.every(d=>this.#current(p,d,asOf,next))?r:null;
+  const found=r.dependencies.every(d=>this.#current(p,d,asOf,next,memo))?r:null;memo.set(key,found);return found;
  }
  ingest(requested,raw){
   const s=this.#context(requested,"ingest"),r=record(raw);
@@ -46,9 +50,16 @@ class EvidenceStore{
   if(p.count>=this.#maxRecords)throw Error("evidence capacity");
   // Parents must exist before this revision, be exact/current, and be independent
   // of the identity being revised. A correction never resurrects old derivations.
-  for(const d of r.dependencies){
-   if(!this.#current(p,d,r.knownAt,new Set([r.id])))throw Error("invalid or stale dependency");
-  }
+  const depthMemo=new Map();
+  const depth=(ref,stack=new Set([r.id]))=>{
+   if(stack.has(ref.id)||stack.size>=MAX_DEPTH)throw Error("dependency depth or cycle");
+   if(depthMemo.has(ref.id))return depthMemo.get(ref.id);
+   const parent=p.records.get(ref.id)?.at(-1);
+   if(!parent||!this.#current(p,ref,r.knownAt))throw Error("invalid or stale dependency");
+   const next=new Set(stack);next.add(ref.id);
+   const d=1+Math.max(0,...parent.dependencies.map(x=>depth(x,next)));depthMemo.set(ref.id,d);return d;
+  };
+  for(const d of r.dependencies)if(depth(d)>=MAX_DEPTH)throw Error("dependency depth exceeded");
   p.records.set(r.id,[...(p.records.get(r.id)??[]),r]);p.count++;p.knownAt=r.knownAt;p.epoch++;
   return {reference:this.#ref(r),epoch:p.epoch,productionAuthority:false};
  }
@@ -68,15 +79,17 @@ class EvidenceStore{
   const s=this.#context(requested,"read"),p=this.#partition(s);
   if(!id(subject)||!CLAIMS.has(claim)||!integer(asOf)||!integer(minSources)||minSources<2||minSources>8)throw Error("invalid claim assessment");
   const positive=[],negative=[],unavailable=[];const roots=new Map();
-  const rootSources=(r,seen=new Set())=>{
-   if(seen.has(r.id))return [];
-   const next=new Set(seen);next.add(r.id);
-   if(!r.dependencies.length)return [r.source];
-   return r.dependencies.flatMap(d=>{const parent=this.#current(p,d,asOf);return parent?rootSources(parent,next):[]});
+  const currentMemo=new Map(),rootMemo=new Map();
+  const rootSources=r=>{
+   if(rootMemo.has(r.id))return rootMemo.get(r.id);
+   const result=new Set();
+   if(!r.dependencies.length)result.add(r.source);
+   else for(const d of r.dependencies){const parent=this.#current(p,d,asOf,new Set(),currentMemo);if(parent)for(const src of rootSources(parent))result.add(src)}
+   rootMemo.set(r.id,result);return result;
   };
   for(const versions of p?.records.values()??[]){
    const r=versions.at(-1);if(r.subject!==subject||r.claim!==claim)continue;
-   const ref=this.#ref(r),current=this.#current(p,ref,asOf);
+   const ref=this.#ref(r),current=this.#current(p,ref,asOf,new Set(),currentMemo);
    if(!current){unavailable.push(ref);continue}
    (r.value?positive:negative).push(ref);
    roots.set(ref.id,new Set(rootSources(r)));

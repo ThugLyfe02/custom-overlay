@@ -20,7 +20,7 @@ class SkillLifecycle{
   const s=this.#entry(version);
   if(now<s.lastAt)throw Error("clock regressed");
   if(s.state!=="CURRENT")return s.state;
-  if(now>=s.expiresAt||s.dependencyEpoch!==dependencyEpoch)return "EXPIRED";
+  if(now>=s.expiresAt||s.dependencyEpoch!==dependencyEpoch){this.#record({type:"EXPIRE",version,at:now,reason:now>=s.expiresAt?"TTL":"DEPENDENCY_EPOCH"});s.state="EXPIRED";s.lastAt=now;return s.state}
   return "CURRENT";
  }
  observe(version,{id:traceId,at,correct,latencyMs,dependencyEpoch}){
