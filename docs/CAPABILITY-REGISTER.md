@@ -29,3 +29,5 @@ Phase XVII: durable control journal connected as optional matrix/gateway mode. R
 Phase XVII-B: control continuity exercised in Convergence qualification; disclosure twin now explores every reachable abstract state for the modeled transition rules, with negative mutants. Real staging remains blocked.
 
 Phase XVII-C: guarded dossier recall is connected to the mission runtime, with current scope/source/dependency/release checks and uniform denial. Raw vault stays trusted-local only; no public retrieval endpoint.
+
+Phase XVII-D: persistent signed pod-cache index added; recovered exact input/release/dependency results can be reused after restart without resetting compute accounting. No production distributed cache or key custody.

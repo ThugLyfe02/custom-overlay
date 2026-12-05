@@ -290,3 +290,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVII-C / Sovereign Recall
 - 4d5f856f198ae16860ea55a96553220122778383 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581826004 (220 tests).
 - Added complete signed dossier recall with current authorization, exact journal/content binding, source watermarks, release, dependency and expiry rechecks, uniform denial and no new computation. Integrated restart and revoked release assertions, three new tests for scope changes, expiry, dependency invalidation and tampered content. Pending CI. No live retrieval API.
+
+## 2026-12-05 — Phase XVII-D / verified persistent reuse
+- de2e403bb0e30970a774691ca4a3a5d5b8e80040 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581932026 (222 tests, 29-file manifest, 18 reachable states / 486 transitions, four disclosure mutants rejected).
+- Added pinned matrix signer and persistent verified cache receipt index, exact scoped identity and original expiry, recovery proof checks and corrupt-cache abstention. Connected additional post-restart mission to demonstrate six recovered pod results and no new cold computation. Two new tests. Pending CI. Local bounded storage, not distributed cache.

@@ -1,6 +1,7 @@
 "use strict";
 const {runPod}=require("./pod"),{ScientificVault,encode}=require("../intelligence/scientific-vault"),{scope,scopeKey,id,integer,strict}=require("../intelligence/scope");
-const {signProof,canonicalDigest}=require("./proof"),{ReleaseAuthority}=require("./release"),{ControlJournal}=require("./control-journal");
+const {createPublicKey}=require("node:crypto");
+const {signProof,verifyProof,canonicalDigest}=require("./proof"),{ReleaseAuthority}=require("./release"),{ControlJournal}=require("./control-journal");
 const POLICY=Object.freeze({
  "engineering.verify":["code-contract"],"engineering.packet-summary":["packet-contract"],
  "finance.stress":["market-fixture","risk-policy"],"finance.negotiation":["risk-policy"],
@@ -9,12 +10,13 @@ const POLICY=Object.freeze({
 });
 const ALL=[...new Set(Object.values(POLICY).flat())];
 class ApexMatrix{
- #vault;#control;#release;#authorize;#key;#clock;#last=0;#versions=new Map(ALL.map(k=>[k,1]));#cache=new Map();#inFlight=0;#used=0;#max;#ttl;#closed=false;#metrics={computed:0,reused:0,invalidated:0,denied:0,failed:0};
+ #vault;#publicKey;#control;#release;#authorize;#key;#clock;#last=0;#versions=new Map(ALL.map(k=>[k,1]));#cache=new Map();#inFlight=0;#used=0;#max;#ttl;#closed=false;#metrics={computed:0,reused:0,invalidated:0,denied:0,failed:0,recovered:0};
  constructor({vault,authorize,privateKey,clock=()=>Date.now(),maxComputations=64,ttlMs=5000,releaseAuthority=null,control=null}){
   if(!(vault instanceof ScientificVault)||typeof authorize!=="function"||!privateKey||typeof clock!=="function"||!integer(maxComputations)||maxComputations<1||maxComputations>256||!integer(ttlMs)||ttlMs<1||ttlMs>30000)throw Error("invalid matrix configuration");
   if(releaseAuthority!==null&&!(releaseAuthority instanceof ReleaseAuthority))throw Error("invalid release authority");
   if(control!==null&&!(control instanceof ControlJournal))throw Error("invalid control journal");
-  this.#control=control;if(control)control.pinBudget(maxComputations);
+  this.#control=control;this.#publicKey=createPublicKey(privateKey);
+  if(control){control.pinSigner(canonicalDigest(this.#publicKey.export({type:"spki",format:"der"}).toString("hex")));control.pinBudget(maxComputations)}
   this.#release=releaseAuthority;this.#vault=vault;this.#authorize=authorize;this.#key=privateKey;this.#clock=clock;this.#max=maxComputations;this.#ttl=ttlMs;
  }
  #now(){const n=this.#clock();if(!integer(n)||n<this.#last)throw Error("matrix clock regressed");this.#last=n;return n}
@@ -43,6 +45,19 @@ class ApexMatrix{
   let entry=this.#cache.get(cacheKey),reused=!!entry;
   this.#inFlight++;
   try{
+   if(!entry&&this.#control){
+    const durable=this.#control.cacheEntry(cacheKey);
+    if(durable&&durable.expiresAt>now){
+     try{
+      const saved=this.#vault.get(durable.receipt);
+      if(saved.kind!=="receipt"||saved.data.proof.payload.expiresAt!==durable.expiresAt)throw Error("cache receipt mismatch");
+      verifyProof(saved.data.proof,{publicKey:this.#publicKey,now,capability:job.capability,scopeDigest,input,result:saved.data.result,dependencies,releaseAsset});
+      if(canonicalDigest(saved.data.input)!==canonicalDigest(input))throw Error("cache input mismatch");
+      entry={result:saved.data.result,resources:saved.data.resources,dependencies,expiresAt:durable.expiresAt};
+      reused=true;this.#metrics.recovered++;
+     }catch{this.#metrics.failed++;return deny("CACHE_INTEGRITY")}
+    }
+   }
    if(!entry){
     if(this.#control){if(!this.#control.charge(cacheKey))return deny("COMPUTE_BUDGET")}
     else if(this.#used>=this.#max)return deny("COMPUTE_BUDGET");
@@ -59,6 +74,7 @@ class ApexMatrix{
    if(entry.expiresAt<=finished||canonicalDigest(this.dependencies(job.capability))!==canonicalDigest(dependencies))return deny("DEPENDENCY_CHANGED");
    const payload={format:1,mode:"synthetic-apex-proof",capability:job.capability,scopeDigest,inputDigest:canonicalDigest(input),outputDigest:canonicalDigest(entry.result),releaseAsset,dependencies,issuedAt:finished,expiresAt:entry.expiresAt,productionAuthority:false};
    const proof=signProof(payload,this.#key),receipt=this.#vault.put("receipt",{job:job.id,input,result:entry.result,proof,resources:entry.resources,reused});
+   if(this.#control&&!reused)this.#control.remember(cacheKey,receipt,entry.expiresAt);
    // Persistence and proof issuance precede release. Cache is scoped and bounded.
    if(this.#cache.size<128)this.#cache.set(cacheKey,entry);
    if(reused)this.#metrics.reused++;

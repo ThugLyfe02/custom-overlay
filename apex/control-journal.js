@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path");
 const {canonicalDigest}=require("./proof"),{strict,id,integer}=require("../intelligence/scope");
 const HASH=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ZERO="0".repeat(64),MAX=4*1024*1024;
 function syncDir(d){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
-function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null}}
+function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null,signer:null,cache:new Map()}}
 function apply(s,e){
  if(!e||typeof e.type!=="string")throw Error("invalid control event");
  switch(e.type){
@@ -16,6 +16,12 @@ function apply(s,e){
  case "DEPENDENCY":
   if(!strict(e,["type","id","version"])||!id(e.id)||!integer(e.version)||e.version<=(s.dependencies.get(e.id)??1)||!s.dependencies.has(e.id)&&s.dependencies.size>=64)throw Error("nonmonotonic dependency");
   s.dependencies.set(e.id,e.version);break;
+ case "SIGNER":
+  if(!strict(e,["type","digest"])||!HASH(e.digest)||s.signer!==null)throw Error("invalid signer pin");
+  s.signer=e.digest;break;
+ case "CACHE":
+  if(!strict(e,["type","key","receipt","expiresAt"])||!HASH(e.key)||!HASH(e.receipt)||!integer(e.expiresAt)||s.signer===null||!s.cache.has(e.key)&&s.cache.size>=1024)throw Error("invalid durable cache entry");
+  s.cache.set(e.key,{receipt:e.receipt,expiresAt:e.expiresAt});break;
  case "GATEWAY":
   if(!strict(e,["type","policy"])||!HASH(e.policy)||s.gateway!==null)throw Error("gateway already pinned");
   s.gateway=e.policy;break;
@@ -62,6 +68,9 @@ class ControlJournal{
  dependency(name){this.#ready();return this.#state.dependencies.get(name)??1}
  advance(id,version){this.#append({type:"DEPENDENCY",id,version})}
  pinGateway(policy){this.#ready();if(this.#state.gateway===null)this.#append({type:"GATEWAY",policy});else if(this.#state.gateway!==policy)throw Error("gateway policy pin mismatch")}
+ pinSigner(digest){this.#ready();if(this.#state.signer===null)this.#append({type:"SIGNER",digest});else if(this.#state.signer!==digest)throw Error("matrix signer pin mismatch")}
+ cacheEntry(key){this.#ready();const e=this.#state.cache.get(key);return e?{...e}:null}
+ remember(key,receipt,expiresAt){this.#append({type:"CACHE",key,receipt,expiresAt})}
  snapshot(stream){this.#ready();const p=this.#state.snapshots.get(stream);return p?{...p}:null}
  snapshotCount(){this.#ready();return this.#state.snapshots.size}
  accept(stream,version,digest){
@@ -70,7 +79,7 @@ class ControlJournal{
   if(prior&&version<=prior.version)throw Error("snapshot rollback or equivocation");
   this.#append({type:"SNAPSHOT",stream,version,digest});return true;
  }
- report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,productionAuthority:false}}
+ report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,cachedReceipts:this.#state.cache.size,productionAuthority:false}}
  anchor(){const {sequence,head}=this.report();return {sequence,head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"control.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("control lock changed");fs.unlinkSync(path.join(this.#dir,"control.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
 }
