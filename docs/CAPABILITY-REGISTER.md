@@ -12,7 +12,7 @@ Status vocabulary: CONNECTED = exercised on the synthetic mission path; LAB = ex
 | Sovereign connector | CONNECTED offline only | Signed snapshots; no network, actual provider credentials or persistent provider version registry |
 | Cross-domain adversarial review | CONNECTED deterministic only | Per-domain checks and dissent, no independent human domain reviewers yet |
 | Intelligence Futures Exchange | LAB | Entropy estimate plus exact allocation in qualification, no adaptive live research scheduling |
-| Sovereign release | LAB | Durable release journal primitive with signature replay; existing fixture remains in-memory until explicitly wired |
+| Sovereign release | CONNECTED synthetic | Durable release journal wired into mission qualification, anchored recovery and revocation; no production key custody or deployer |
 | Staging twin | LAB | Repeated synthetic state model; actual authorized staging browser avatars BLOCKED |
 | Engineering deployment / smart-contract proof / packet capture | BLOCKED | Closed Wasm verification and metadata only; no live deployment or actual formal proof |
 | Live data feeds / SEC filings / market scanners | BLOCKED | Synthetic risk and payoff models only; requires authorized provider |

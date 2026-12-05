@@ -1,5 +1,5 @@
 "use strict";
-const {strict,id,integer,scope,scopeKey}=require("../intelligence/scope"),{canonicalDigest,verifyProof}=require("./proof");
+const {strict,id,integer,scope,scopeKey}=require("../intelligence/scope"),{canonicalDigest,verifyProof,signProof}=require("./proof");
 const {ScientificVault}=require("../intelligence/scientific-vault"),{FlightRecorder}=require("./flight-recorder"),{ApexMatrix}=require("./matrix"),{SnapshotGateway}=require("./gateway"),{AirTraffic}=require("./traffic"),{ReleaseAuthority}=require("./release");
 const ROLES=Object.freeze({engineering:"engineering.verify",risk:"finance.stress",identity:"intelligence.resolve",legal:"legal.redline",design:"design.layout",operations:"operations.plan"});
 const ORDER=Object.freeze(["engineering","risk","identity","legal","design","operations"]);
@@ -22,11 +22,11 @@ function challenge(node,output,limit){
  }
 }
 class MissionRuntime{
- #matrix;#release;#gateway;#recorder;#vault;#traffic;#key;#authorize;#clock;#last=0;#active=false;#breakers=new Map();
- constructor({matrix,release,gateway,recorder,vault,publicKey,authorize,clock=()=>Date.now(),traffic=new AirTraffic()}){
-  if(!(matrix instanceof ApexMatrix)||!(release instanceof ReleaseAuthority)||!(gateway instanceof SnapshotGateway)||!(recorder instanceof FlightRecorder)||!(vault instanceof ScientificVault)||!(traffic instanceof AirTraffic)||!publicKey||typeof authorize!=="function"||typeof clock!=="function")throw Error("invalid mission boundary");
+ #matrix;#release;#gateway;#recorder;#vault;#traffic;#key;#signer;#authorize;#clock;#last=0;#active=false;#breakers=new Map();
+ constructor({matrix,release,gateway,recorder,vault,publicKey,privateKey,authorize,clock=()=>Date.now(),traffic=new AirTraffic()}){
+  if(!(matrix instanceof ApexMatrix)||!(release instanceof ReleaseAuthority)||!(gateway instanceof SnapshotGateway)||!(recorder instanceof FlightRecorder)||!(vault instanceof ScientificVault)||!(traffic instanceof AirTraffic)||!publicKey||!privateKey||typeof authorize!=="function"||typeof clock!=="function")throw Error("invalid mission boundary");
   if(!matrix.usesRelease(release))throw Error("matrix must use pinned release");
-  this.#matrix=matrix;this.#release=release;this.#gateway=gateway;this.#recorder=recorder;this.#vault=vault;this.#traffic=traffic;this.#key=publicKey;this.#authorize=authorize;this.#clock=clock;
+  this.#matrix=matrix;this.#release=release;this.#gateway=gateway;this.#recorder=recorder;this.#vault=vault;this.#traffic=traffic;this.#key=publicKey;this.#signer=privateKey;this.#authorize=authorize;this.#clock=clock;
  }
  #now(){const t=this.#clock();if(!integer(t)||t<this.#last)throw Error("mission clock regressed");this.#last=t;return t}
  #scope(raw){const s=scope(raw);let a;try{a=scope(this.#authorize(s.session,"mission-read"))}catch{throw Error("mission scope denied")}if(!s.optIn||scopeKey(a)!==scopeKey(s))throw Error("mission scope denied");return s}
@@ -66,11 +66,18 @@ class MissionRuntime{
    if(findings.length===0)tasks.push({id:"draft-summary",kind:"draft-crm",deps:plan.nodes.slice(0,5).map(n=>"review-"+n.id)});
    const final=await this.#traffic.submit(()=>run(operation,{tasks}),{critical:true});if(final.status==="CAPACITY"){record(operation,"BLOCKED",null,"CAPACITY");findings.push({domain:"operations",reason:"CAPACITY"})}else{outcomes.set(operation.id,final);if(final.status!=="RESULT")findings.push({domain:"operations",reason:final.reason});else for(const reason of challenge(operation.id,final.result.result,plan.maxLossBps))findings.push({domain:"operations",reason})}
    // Final release requires every source and every output still current.
-   let valid=true;const at=this.#now();
-   try{this.#scope(s);for(const n of plan.nodes)if(!this.#release.current(n.capability,at))throw Error("release unavailable");for(const n of plan.nodes.slice(0,5))this.#gateway.read(s,plan.snapshots[n.id],at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
+   let valid=true,releaseAsset=null;const at=this.#now();
+   try{this.#scope(s);for(const n of plan.nodes){const active=this.#release.current(n.capability,at);if(!active||releaseAsset!==null&&releaseAsset!==active)throw Error("release unavailable");releaseAsset=active}for(const n of plan.nodes.slice(0,5))this.#gateway.read(s,plan.snapshots[n.id],at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
    const status=!valid?"ABSTAIN":findings.length?"HOLD":"REVIEW_READY";
    const data={format:1,mode:"synthetic-convergence",mission,plan:planRef,status,findings:valid?findings:[{domain:"mission",reason:"FINAL_REVALIDATION_FAILED"}],receipts:valid?[...outcomes.values()].filter(x=>x.status==="RESULT").map(x=>({node:x.node.id,receipt:x.result.receipt})):[],productionAuthority:false};
-   const dossier=this.#vault.put("receipt",data);this.#recorder.append({type:"FINISH",mission,at:this.#now(),status,dossier});return {...data,dossier};
+   let proof=null;
+   if(valid&&data.receipts.length===plan.nodes.length){
+    const dependencies=[...new Map(plan.nodes.flatMap(n=>this.#matrix.dependencies(n.capability)).map(d=>[d.id,d])).values()];
+    const expiresAt=Math.min(...[...sources.values()].map(x=>x.expiresAt),...[...outcomes.values()].map(x=>x.result.proof.payload.expiresAt));
+    proof=signProof({format:1,mode:"synthetic-apex-proof",capability:"mission.convergence",scopeDigest:scopeKey(s),inputDigest:canonicalDigest(plan),outputDigest:canonicalDigest(data),releaseAsset,dependencies,issuedAt:at,expiresAt,productionAuthority:false},this.#signer);
+    verifyProof(proof,{publicKey:this.#key,now:at,capability:"mission.convergence",scopeDigest:scopeKey(s),input:plan,result:data,dependencies,releaseAsset});
+   }
+   const dossier=this.#vault.put("receipt",{...data,proof});this.#recorder.append({type:"FINISH",mission,at:this.#now(),status,dossier});return {...data,proof,dossier};
   }finally{this.#active=false}
  }
  metrics(){return {traffic:this.#traffic.metrics(),breakers:[...this.#breakers],productionAuthority:false}}
