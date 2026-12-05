@@ -100,6 +100,7 @@ jobs:
             cognition-desktop.png
             canonical-desktop.png
             apex-desktop.png
+            convergence-desktop.png
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

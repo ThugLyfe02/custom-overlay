@@ -65,6 +65,12 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("apex-domains").children.length'),5);
   assert.equal(await c.evaluate('document.getElementById("apex-checks").textContent'),"4000");
   assert.equal(await c.evaluate('document.getElementById("apex-release").textContent'),"VERIFIED");
+  assert.equal(await c.evaluate('document.getElementById("conv-events").textContent'),"24");
+  assert.equal(await c.evaluate('document.getElementById("conv-revoke").textContent'),"ABSTAIN");
+  assert.equal(await c.evaluate('document.getElementById("conv-missions").children.length'),3);
+  assert.ok(await c.evaluate('document.getElementById("conv-detail").textContent.includes("IDENTITY_UNRESOLVED")'));
+  await c.evaluate('(()=>{const s=document.getElementById("conv-select");s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));return true})()');
+  assert.ok(await c.evaluate('document.getElementById("conv-detail").textContent.includes("REVIEW_READY")'));
   await c.evaluate('document.getElementById("layout-toggle").click()');
   assert.equal(await c.evaluate('document.getElementById("cognition-panels").firstElementChild.id'),"panel-phantom");
   await c.evaluate('document.getElementById("layout-toggle").click()');
@@ -76,6 +82,8 @@ async function main(){
   fs.writeFileSync("canonical-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.getElementById("apex-panel").scrollIntoView({block:"start"})');
   fs.writeFileSync("apex-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.evaluate('document.getElementById("convergence-panel").scrollIntoView({block:"start"})');
+  fs.writeFileSync("convergence-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.call("Page.navigate",{url:app.origin+"/observatory/"});
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"return to observatory");
   await app.close();app=null;
@@ -83,7 +91,7 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{

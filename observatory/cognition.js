@@ -37,6 +37,23 @@ function renderApex(a){
   grid.append(card);
  }
 }
+let missionEvidence=[];
+function inspectMission(){
+ const item=missionEvidence[Number($("conv-select").value)],root=$("conv-detail");root.replaceChildren();
+ if(!item||$("conv-select").value==="")return;
+ const title=el("div",undefined,"skill-row");title.append(el("strong",item.status),el("span",item.signed?"Complete dossier signed":"No complete signature"),el("b",item.receipts+" receipts"));root.append(title);
+ for(const finding of item.findings){const row=el("div",undefined,"skill-row");row.append(el("strong",finding.domain),el("span",finding.reason));root.append(row)}
+ if(!item.findings.length)root.append(el("p","No findings under the synthetic fixture rules; human review remains required.","note"));
+ const detail=el("p","Dossier: "+item.dossier,"note");detail.style.overflowWrap="anywhere";root.append(detail);
+}
+$("conv-select").addEventListener("change",inspectMission);
+function renderConvergence(c){
+ if(c?.mode!=="synthetic-convergence-qualification"||c.productionAuthority!==false||!Array.isArray(c.missions))throw Error("invalid convergence evidence");
+ missionEvidence=c.missions;put("conv-events",String(c.flightEvents));put("conv-recovered",c.releaseRecovered&&c.flightRecovered?"VERIFIED":"UNVERIFIED");put("conv-repeat",String(c.repeatComputations));put("conv-revoke",c.revoked);
+ const root=$("conv-missions"),select=$("conv-select");root.replaceChildren();select.replaceChildren(el("option","Select mission"));select.firstChild.value="";
+ for(const [i,m] of c.missions.entries()){const row=el("div",undefined,"skill-row");row.append(el("strong","Mission "+(i+1)),el("span",m.receipts+" verified receipts · "+m.findings.length+" findings"),el("b",m.status));root.append(row);const option=el("option","Mission "+(i+1)+" — "+m.status);option.value=String(i);select.append(option)}
+ select.value="0";inspectMission();put("conv-allocation","Selected: "+c.allocation.selected.join(", ")+"; "+c.allocation.spent+" modeled research units. Constructed uncertainty estimates, not financial value.");
+}
 function render(r){
  if(r?.mode!=="synthetic-rsi"||r.productionPromotion!==false||!r.neshama||!r.hypergraph||!r.phantom)throw Error("invalid cognition evidence");
  const n=r.neshama,w=n.reports.find(x=>x.eligibleForHumanReview),g=r.hypergraph,p=r.phantom;
@@ -48,7 +65,7 @@ function render(r){
  $("confidence").replaceChildren();for(const [context,rows] of Object.entries(p.calibration)){const top=rows[0],row=el("div",undefined,"confidence-row"),a=el("div");a.append(el("strong",context+" → "+top.intent),el("span"," · "+top.samples+" held-out samples"));const meter=el("meter");meter.min=0;meter.max=1;meter.low=.85;meter.high=.95;meter.optimum=1;meter.value=top.lower95;meter.setAttribute("aria-label",context+" lower confidence bound");a.append(meter);row.append(a,el("span",(top.eligible?"PREPARE":"ABSTAIN")+" / lower 95% "+pct(top.lower95)));$("confidence").append(row)}
  const horizon=$("horizons");horizon.replaceChildren();for(const h of p.multiHorizon.calibration["deal-opened"]){const row=el("div",undefined,"confidence-row");row.append(el("strong","Step "+h.horizon+" / "+h.intent),el("span",(h.prefixQualified?"PREFIX QUALIFIED":"ABSTAIN")+" · joint lower 95% "+pct(h.lower95)));horizon.append(row)}
  layoutEvidence=r.layout;previewed=false;applyOrder(canonicalPanels);$("layout-toggle").disabled=!layoutEvidence.eligibleForPreview;put("layout-toggle","Preview qualified order");put("layout-result",layoutEvidence.baseline.logicalSteps+" → "+layoutEvidence.candidate.logicalSteps+" logical navigation steps across "+layoutEvidence.holdoutSamples+" held-out synthetic tasks. "+(layoutEvidence.eligibleForPreview?"Candidate eligible for local preview.":"Candidate rejected."));
- put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);$("cog-report").hidden=false;
+ put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);$("cog-report").hidden=false;
 }
 async function refresh(){
  const g=++generation;controller?.abort();clearTimeout(timer);const c=new AbortController();controller=c;const deadline=setTimeout(()=>c.abort(),3000);

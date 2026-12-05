@@ -263,3 +263,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVI-D / durable release wired and dossier signature
 - 052bbe723257d46dee2478f4f6c995d3337907bf passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47580873911 (214 tests; HOLD, REVIEW_READY, REVIEW_READY; 24 durable flight events, zero repeat computations, anchored recovery, 26-file manifest).
 - Connected durable release authority into actual mission qualification, exact anchored reopen, terminal revoke and blocked subsequent execution. Added signed full-mission dossier bound to exact plan, release, scope, dependency union and minimum source/pod expiry; abstentions do not receive a complete signature. Export complete synthetic journals and public fixture keys. Pending CI.
+
+## 2026-12-05 — Phase XVI-E / Convergence Observatory
+- 6ec2d0ee0b85ede9305e1ce3ad902eafd8f960f0 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47580997608 (216 tests).
+- Connected the actual mission qualification to the isolated cognition worker and added read-only interactive dossier selection, domain findings, release recovery/revocation and research allocation view. Chrome assertions and screenshot added to manifest. Pending CI. No HTTP action endpoint or production data.

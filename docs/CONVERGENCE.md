@@ -7,3 +7,6 @@ Added an optional single-writer fsync release journal that replays actual catalo
 
 ## Connected durable release and signed dossier
 The integrated qualification now uses DurableReleaseAuthority rather than the in-memory fixture, reopens both release and flight journals under exact anchors, verifies the recovered release, revokes it, and confirms subsequent mission abstention without pod computation. A complete mission dossier is signed over its exact plan and output, scope, active release, union of capability dependencies, and minimum source/pod expiry. Partial or invalid final results do not earn a complete-dossier signature. The full synthetic logs, signed input plans, receipts and public fixture keys are archived for independent verification. Replay does not restore a live session or independently trusted provider keys.
+
+## Observatory connection
+The existing opt-in cognitive worker executes the same mission qualification and returns only aggregate dossier summaries, not complete snapshots or keys. The Convergence panel displays durable flight counts, signed dossier state, dissent, repeat compute count, recovered release and post-revoke abstention. The dossier selector is interactive and read-only. Browser tests verify a contested and review-ready dossier; a screenshot joins the evidence manifest.
