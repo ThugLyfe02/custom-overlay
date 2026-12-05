@@ -98,6 +98,7 @@ class CapitalRegistry{
   return a.status;
  }
  retire(asset,at,reason){return this.#append({type:"RETIRE",asset,at,reason})}
+ lookup(asset){this.#ready();const a=this.#state.assets.get(asset);if(!a)return null;return {asset:structuredClone(a),experiment:a.report?structuredClone(this.#state.experiments.get(a.report)):null}}
  report(){this.#ready();return {sequence:this.#seq,head:this.#head,assets:structuredClone([...this.#state.assets.values()]),experiments:structuredClone([...this.#state.experiments.values()]),productionPromotion:false}}
  close(){
   if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}
