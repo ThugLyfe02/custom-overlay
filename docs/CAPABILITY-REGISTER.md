@@ -43,3 +43,5 @@ Phase XVIII-C: exact scoped concurrent cold-request coalescing connected to Apex
 Phase XVIII confirmation: atomic snapshot admission, persistent provider circuit state, coordinated recovery seal, real process-death fixture, exact-key concurrent reuse, and asynchronous request identity hardening passed 239 tests in run 47583127182. No tracked files removed. No production integration or distributed transaction claim.
 
 Phase XIX: durable publication marker and signed startup recovery fence connected to mission runtime; interrupted publication remains audit-only. Prior reference path retained. Pending CI.
+
+Phase XIX-B: recovery and single-flight reports connected to the actual isolated cognition Observatory, including journal anchor inspection and burst measurements. Pending CI.

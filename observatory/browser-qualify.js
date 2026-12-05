@@ -49,7 +49,7 @@ async function main(){
   await c.evaluate('document.getElementById("pause").click()');
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"resume updates");
   await c.call("Page.navigate",{url:app.origin+"/cognition/"});
-  await until(()=>c.evaluate('document.getElementById("cog-status")?.textContent==="COMPLETE"&&!document.getElementById("cog-report")?.hidden'),"cognitive report");
+  await until(()=>c.evaluate('document.getElementById("cog-status")?.textContent==="COMPLETE"&&!document.getElementById("cog-report")?.hidden'),"cognitive report",20000);
   assert.equal(await c.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
   assert.equal(await c.evaluate('document.getElementById("hits").textContent'),"80");
   assert.equal(await c.evaluate('document.getElementById("skill-list").children.length'),3);
@@ -71,6 +71,16 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("continuity-compute").textContent'),"0");
   assert.equal(await c.evaluate('document.getElementById("continuity-states").textContent'),"18");
   assert.equal(await c.evaluate('document.getElementById("continuity-recall").textContent'),"DENIED");
+  assert.equal(await c.evaluate('document.getElementById("recovery-signal").textContent'),"SIGKILL");
+  assert.equal(await c.evaluate('document.getElementById("recovery-gate").textContent'),"VERIFIED");
+  assert.equal(await c.evaluate('document.getElementById("recovery-publications").textContent'),"4");
+  assert.equal(await c.evaluate('document.getElementById("single-flight-cold").textContent'),"10");
+  assert.equal(await c.evaluate('document.getElementById("single-flight-total").textContent'),"30");
+  assert.equal(await c.evaluate('document.getElementById("single-flight-bursts").children.length'),10);
+  await c.evaluate('document.querySelector(".recovery-details").open=true');
+  assert.equal(await c.evaluate('document.getElementById("recovery-anchors").children.length'),3);
+  assert.equal(await c.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  await c.evaluate('document.querySelector(".recovery-details").open=false');
   assert.equal(await c.evaluate('document.getElementById("conv-missions").children.length'),3);
   assert.ok(await c.evaluate('document.getElementById("conv-detail").textContent.includes("IDENTITY_UNRESOLVED")'));
   await c.evaluate('(()=>{const s=document.getElementById("conv-select");s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));return true})()');
@@ -88,6 +98,8 @@ async function main(){
   fs.writeFileSync("apex-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.getElementById("convergence-panel").scrollIntoView({block:"start"})');
   fs.writeFileSync("convergence-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.evaluate('document.getElementById("resilience-panel").scrollIntoView({block:"start"})');
+  fs.writeFileSync("resilience-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.call("Page.navigate",{url:app.origin+"/observatory/"});
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"return to observatory");
   await app.close();app=null;
@@ -95,7 +107,7 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings","actual recovery and single-flight report with journal details"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png","resilience-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{

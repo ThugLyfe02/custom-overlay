@@ -117,6 +117,7 @@ jobs:
             canonical-desktop.png
             apex-desktop.png
             convergence-desktop.png
+            resilience-desktop.png
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

@@ -56,6 +56,20 @@ function renderConvergence(c){
  for(const [i,m] of c.missions.entries()){const row=el("div",undefined,"skill-row");row.append(el("strong","Mission "+(i+1)),el("span",m.receipts+" verified receipts · "+m.findings.length+" findings"),el("b",m.status));root.append(row);const option=el("option","Mission "+(i+1)+" — "+m.status);option.value=String(i);select.append(option)}
  select.value="0";inspectMission();put("conv-allocation","Selected: "+c.allocation.selected.join(", ")+"; "+c.allocation.spent+" modeled research units. Constructed uncertainty estimates, not financial value.");
 }
+function renderResilience(v){
+ if(v?.mode!=="synthetic-resilience-report"||v.productionAuthority!==false||!v.recovery||!v.singleFlight)throw Error("invalid resilience evidence");
+ const a=v.recovery,b=v.singleFlight;
+ if(!Number.isSafeInteger(b.requests)||b.requests<1||!Number.isSafeInteger(b.cold)||!Number.isSafeInteger(b.coalesced)||b.cold+b.coalesced!==b.requests||!Array.isArray(b.elapsedMs)||b.elapsedMs.length!==b.bursts||b.elapsedMs.some(x=>!Number.isFinite(x)||x<0))throw Error("invalid measured workload");
+ put("recovery-signal",a.signal);put("recovery-charges",a.spentBefore+" → "+a.spentAfter);put("recovery-interrupted",String(a.interrupted));put("recovery-gate",a.recoveryGateVerified?"VERIFIED":"UNVERIFIED");put("recovery-publications",String(v.publications));
+ const trace=$("recovery-trace");trace.replaceChildren();
+ for(const [name,verified] of [["Interrupted work retained",a.interrupted>0&&a.spentAfter>a.spentBefore],["Old coordinated seal rejected",a.oldSealDenied],["Signed recovery admission",a.recoveryGateVerified],["Duplicate execution blocked",a.duplicateDenied],["Settled dossier recalled",a.settledRecallVerified]]){const item=el("li"),label=el("span",name),status=el("b",verified?"VERIFIED":"UNVERIFIED",verified?"recovery-pass":"recovery-hold");item.append(label,status);trace.append(item)}
+ const anchors=$("recovery-anchors");anchors.replaceChildren();
+ for(const name of ["flight","control","release"]){const old=a.before[name],next=a.after[name];if(!old||!next)throw Error("missing journal anchor");const row=el("div",undefined,"anchor-row");row.append(el("strong",name.toUpperCase()+" · "+old.sequence+" → "+next.sequence),el("small","Prior tip"),el("code",old.head),el("small","Recovered tip"),el("code",next.head));anchors.append(row)}
+ put("single-flight-savings",pct(b.coalesced/b.requests));put("single-flight-total",String(b.requests));put("single-flight-cold",String(b.cold));put("single-flight-coalesced",String(b.coalesced));put("single-flight-budget",String(b.remaining));
+ $("work-total").max=b.requests;$("work-total").value=b.requests;$("work-cold").max=b.requests;$("work-cold").value=b.cold;
+ const sorted=[...b.elapsedMs].sort((a,b)=>a-b);put("single-flight-latency",ms(sorted[Math.ceil(sorted.length*.5)-1])+" / "+ms(sorted.at(-1)));
+ const bursts=$("single-flight-bursts");bursts.replaceChildren();for(const [i,t] of b.elapsedMs.entries()){const tile=el("div",undefined,"burst-cell");tile.append(el("small","BURST "+String(i+1).padStart(2,"0")),el("strong",t.toFixed(1)+" ms"));bursts.append(tile)}
+}
 function render(r){
  if(r?.mode!=="synthetic-rsi"||r.productionPromotion!==false||!r.neshama||!r.hypergraph||!r.phantom)throw Error("invalid cognition evidence");
  const n=r.neshama,w=n.reports.find(x=>x.eligibleForHumanReview),g=r.hypergraph,p=r.phantom;
@@ -67,7 +81,7 @@ function render(r){
  $("confidence").replaceChildren();for(const [context,rows] of Object.entries(p.calibration)){const top=rows[0],row=el("div",undefined,"confidence-row"),a=el("div");a.append(el("strong",context+" → "+top.intent),el("span"," · "+top.samples+" held-out samples"));const meter=el("meter");meter.min=0;meter.max=1;meter.low=.85;meter.high=.95;meter.optimum=1;meter.value=top.lower95;meter.setAttribute("aria-label",context+" lower confidence bound");a.append(meter);row.append(a,el("span",(top.eligible?"PREPARE":"ABSTAIN")+" / lower 95% "+pct(top.lower95)));$("confidence").append(row)}
  const horizon=$("horizons");horizon.replaceChildren();for(const h of p.multiHorizon.calibration["deal-opened"]){const row=el("div",undefined,"confidence-row");row.append(el("strong","Step "+h.horizon+" / "+h.intent),el("span",(h.prefixQualified?"PREFIX QUALIFIED":"ABSTAIN")+" · joint lower 95% "+pct(h.lower95)));horizon.append(row)}
  layoutEvidence=r.layout;previewed=false;applyOrder(canonicalPanels);$("layout-toggle").disabled=!layoutEvidence.eligibleForPreview;put("layout-toggle","Preview qualified order");put("layout-result",layoutEvidence.baseline.logicalSteps+" → "+layoutEvidence.candidate.logicalSteps+" logical navigation steps across "+layoutEvidence.holdoutSamples+" held-out synthetic tasks. "+(layoutEvidence.eligibleForPreview?"Candidate eligible for local preview.":"Candidate rejected."));
- put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);$("cog-report").hidden=false;
+ put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);renderResilience(r.resilience);$("cog-report").hidden=false;
 }
 async function refresh(){
  const g=++generation;controller?.abort();clearTimeout(timer);const c=new AbortController();controller=c;const deadline=setTimeout(()=>c.abort(),3000);
