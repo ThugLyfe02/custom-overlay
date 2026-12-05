@@ -92,6 +92,7 @@ jobs:
             browser-desktop.png
             browser-mobile.png
             cognition-desktop.png
+            canonical-desktop.png
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

@@ -1,7 +1,7 @@
 "use strict";
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),{setTimeout:delay}=require("node:timers/promises");
 const {Phoenix}=require("../kernel/phoenix"),{SERVICES}=require("../kernel/model");
-const {reconstructAt}=require("../kernel/ledger");
+const {reconstructAt}=require("../kernel/ledger"),{runCognition}=require("./cognitive-process");
 const ROOT=path.resolve(__dirname,".."),MAX_AGE=10000;
 const assets=new Map([
  ["/",["index.html","text/html; charset=utf-8"]],
@@ -30,7 +30,8 @@ async function start({port=8765,backend="process",demo=false,cognitive=false}={}
  const files=new Map([...assets].map(([url,[file,type]])=>[url,{type,data:fs.readFileSync(path.join(ROOT,file))}]));
  const runtime=await new Phoenix({backend}).start();
  let cognitiveReport=null,cognitiveStatus=cognitive?"RUNNING":"DISABLED";
- const cognitiveTask=cognitive?require("../intelligence/qualify").qualify().then(report=>{cognitiveReport={...report,capital:require("../intelligence/capital-qualify").qualify()};cognitiveStatus="COMPLETE"}).catch(()=>{cognitiveStatus="FAILED"}):Promise.resolve();
+ const cognitiveJob=cognitive?runCognition():null;
+ const cognitiveTask=cognitiveJob?cognitiveJob.promise.then(report=>{cognitiveReport=report;cognitiveStatus="COMPLETE"},()=>{cognitiveStatus="FAILED"}):Promise.resolve();
  let origin=null,closing=false,demoStatus=demo?"queued":"disabled",demoTask=null,closeTask=null;
  const view=()=>{
   const health=runtime.health(),asOf=Date.now(),audit=runtime.audit().slice(-48);
@@ -68,7 +69,7 @@ async function start({port=8765,backend="process",demo=false,cognitive=false}={}
  srv.maxConnections=16;srv.requestTimeout=5000;srv.headersTimeout=5000;srv.keepAliveTimeout=1000;
  srv.on("clientError",(_err,socket)=>socket.destroy());
  try{await new Promise((resolve,reject)=>{srv.once("error",reject);srv.listen(port,"127.0.0.1",()=>{srv.off("error",reject);resolve()})})}
- catch(e){await runtime.close();throw e}
+ catch(e){cognitiveJob?.cancel();await cognitiveTask;await runtime.close();throw e}
  origin="http://127.0.0.1:"+srv.address().port;
  const observation=(service,status,label)=>({type:"observe",service,sourceVersion:runtime.snapshot().services[service].sourceVersion+1,observedAt:Date.now(),status,evidence:"synthetic:"+label});
  async function play(){
@@ -85,7 +86,7 @@ async function start({port=8765,backend="process",demo=false,cognitive=false}={}
   }catch{demoStatus="failed"}
  }
  if(demo)demoTask=play();
- const close=()=>closeTask??=(async()=>{closing=true;await new Promise(resolve=>{srv.close(resolve);srv.closeAllConnections?.()});await demoTask;await cognitiveTask;await runtime.close()})();
+ const close=()=>closeTask??=(async()=>{closing=true;await new Promise(resolve=>{srv.close(resolve);srv.closeAllConnections?.()});await demoTask;cognitiveJob?.cancel();await cognitiveTask;await runtime.close()})();
  return {origin,runtime,close};
 }
 if(require.main===module){
