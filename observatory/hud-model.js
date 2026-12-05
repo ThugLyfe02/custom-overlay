@@ -70,5 +70,11 @@
   const x=artifact(a).candidate.summary,y=artifact(b).candidate.summary;
   return {median:y.p50-x.p50,p05:y.p05-x.p05,lossPercentagePoints:(y.lossFrequency-x.lossFrequency)*100};
  }
- return Object.freeze({SERVICES,parseCommand,scenario,challenge,diff,graph,appendBranch,verifyJournal,branchDiff});
+ async function verifyDraft(draft){
+  if(!draft||Object.keys(draft).length!==6||draft.format!==1||draft.mode!=="synthetic-local-draft"||draft.productionAuthority!==false||!H(draft.selected)||!Array.isArray(draft.journal)||draft.sequence!==draft.journal.length||draft.sequence<1||draft.sequence>8)throw Error("invalid draft envelope");
+  const result=await verifyJournal(draft.journal,{recompute:true});
+  if(result.head!==draft.selected)throw Error("draft selection mismatch");
+  return {...result,selected:draft.selected,scenario:draft.journal.at(-1).artifact.candidate.name,mode:"synthetic-draft-replay",productionAuthority:false};
+ }
+ return Object.freeze({SERVICES,parseCommand,scenario,challenge,diff,graph,appendBranch,verifyJournal,branchDiff,verifyDraft});
 });

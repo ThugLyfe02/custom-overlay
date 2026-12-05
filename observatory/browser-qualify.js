@@ -19,7 +19,7 @@ async function main(){
   // Retry startup only, never browser assertions. Each attempt owns its own profile/group.
   for(let attempt=1;attempt<=2;attempt++){
    profile=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-browser-"));chromeLog="";
-   child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"],detached:true});
+   child=spawn(binary,["--headless=new","--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"],detached:true});
    child.stderr.on("data",b=>{chromeLog=(chromeLog+b.toString()).slice(-8192)});
    exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
    try{port=await until(()=>{if(child.exitCode!==null||child.signalCode!==null)throw Error("Chrome exited");const lines=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");return /^[0-9]+$/.test(lines[0])?Number(lines[0]):null},"Chrome debugging port",20000);break}
@@ -43,6 +43,7 @@ async function main(){
   assert.ok(await c.evaluate('document.getElementById("hud-graph-count").textContent.includes("ready voters")'));
   assert.ok(await c.evaluate('document.getElementById("hud-graph-status").textContent.includes("WEBGL")||document.getElementById("hud-graph-status").textContent.includes("FALLBACK")'));
   const hudRenderer=await c.evaluate('document.getElementById("hud-graph-status").textContent');
+  console.error("HUD RENDERER: "+hudRenderer+" (CI software path only)");
   fs.writeFileSync("hud-telemetry.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.querySelector("[data-hud-tab=timeline]").click();document.getElementById("hud-from").value="1";document.getElementById("hud-from").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("hud-to").value="3";document.getElementById("hud-to").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("hud-diff").click()');
   await until(()=>c.evaluate('document.getElementById("hud-diff-status").textContent.includes("1 changed services")'),"HUD historical diff");
@@ -56,6 +57,13 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("hud-branch").options.length'),1);
   await c.evaluate('document.getElementById("hud-add").click()');
   assert.equal(await c.evaluate('document.getElementById("hud-export").disabled'),false);
+  assert.equal(await c.evaluate('document.getElementById("hud-compute-trace").children.length'),3);
+  // Capture the exact Blob produced by the actual export handler, without
+  // depending on a platform-specific browser download folder.
+  const draft=await c.evaluate('(async()=>{const original=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;let bytes;try{URL.createObjectURL=b=>{bytes=b.text();return original.call(URL,b)};HTMLAnchorElement.prototype.click=function(){};document.getElementById("hud-export").click();return await bytes}finally{URL.createObjectURL=original;HTMLAnchorElement.prototype.click=click}})()');
+  assert.equal(JSON.parse(draft).mode,"synthetic-local-draft");fs.writeFileSync("hud-draft.json",draft);
+  await c.evaluate('(()=>{const file=new File([' + JSON.stringify(draft) + '], "draft.json",{type:"application/json"}),dt=new DataTransfer();dt.items.add(file);const input=document.getElementById("hud-import");input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));return true})()');
+  await until(()=>c.evaluate('document.getElementById("hud-import-status").textContent.startsWith("VERIFIED")'),"HUD portable draft replay");
   await c.evaluate('document.getElementById("hud-command").value="severe stress";document.getElementById("hud-run").click()');
   await until(()=>c.evaluate('document.getElementById("hud-branch").options.length===2'),"HUD counterfactual branch");
   await c.evaluate('document.getElementById("hud-branch").value="0";document.getElementById("hud-branch").dispatchEvent(new Event("change",{bubbles:true}))');
@@ -150,7 +158,7 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,hudRenderer,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings","actual recovery and single-flight report with journal details","HUD registered X-ray, observed telemetry, time diff, worker canvas, draft tray, branch selection and cleanup","HUD mobile bounds"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png","resilience-desktop.png","hud-telemetry.png","hud-canvas.png","hud-mobile.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,hudRenderer,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings","actual recovery and single-flight report with journal details","HUD registered X-ray, observed telemetry, time diff, worker canvas, draft tray, branch selection and cleanup","HUD mobile bounds","exact exported Blob and local worker import replay"],hudDraft:"hud-draft.json",screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png","resilience-desktop.png","hud-telemetry.png","hud-canvas.png","hud-mobile.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{

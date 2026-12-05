@@ -2,7 +2,7 @@
 (function(){
  const $=id=>document.getElementById(id),put=(id,v)=>{$(id).textContent=v},el=(tag,v,cls)=>{const n=document.createElement(tag);if(v!==undefined)n.textContent=v;if(cls)n.className=cls;return n};
  const model=window.MavHudModel, shell=$("hud-shell"),dialog=$("hud-canvas"),launch=$("hud-launch"),services=$("hud-service");
- let evidence=null,selected="",tab="xray",gpu=null,diffController=null,diffGeneration=0,rsiGeneration=0,worker=null,job=0,deadline=null,recognition=null,voiceGeneration=0,branches=[],journal=[],current=null,currentIndex=-1,draft=null,dragToken=null;
+ let evidence=null,selected="",tab="xray",gpu=null,diffController=null,diffGeneration=0,rsiGeneration=0,worker=null,job=0,deadline=null,recognition=null,voiceDeadline=null,voiceGeneration=0,branches=[],journal=[],current=null,currentIndex=-1,draft=null,dragToken=null;
  const pct=n=>(n*100).toFixed(1)+"%",money=n=>Math.round(n).toLocaleString("en-US"),row=(title,value,detail)=>{const d=el("div",undefined,"hud-result-row");d.append(el("small",title),el("strong",value));if(detail)d.append(el("small",detail));return d};
  for(const name of model.SERVICES){const o=el("option",name);o.value=name;services.append(o)}
  function selectTab(next){tab=next;for(const b of shell.querySelectorAll("[data-hud-tab]")){const active=b.dataset.hudTab===next;b.setAttribute("aria-pressed",String(active));$("hud-"+b.dataset.hudTab).hidden=!active}if(next==="telemetry"){renderGraph();readRsi()}}
@@ -56,7 +56,7 @@
  $("hud-inspect-history").addEventListener("click",()=>{selectTab("timeline");compare()});
  for(const id of ["hud-from","hud-to"])$(id).addEventListener("input",()=>{const a=$("hud-from"),b=$("hud-to");if(Number(a.value)>Number(b.value)){if(id==="hud-from")b.value=a.value;else a.value=b.value}put("hud-from-label",a.value);put("hud-to-label",b.value);clearDiff("Verify selected range.")});$("hud-diff").addEventListener("click",compare);$("hud-gpu").addEventListener("hud-graph-lost",()=>{if(evidence)renderGraph()});
  function cancelSimulation(){job++;worker?.terminate();worker=null;clearTimeout(deadline);$("hud-run").disabled=false}
- function stopVoice(){voiceGeneration++;try{recognition?.abort()}catch{}recognition=null;$("hud-voice").disabled=false}
+ function stopVoice(){clearTimeout(voiceDeadline);voiceGeneration++;try{recognition?.abort()}catch{}recognition=null;$("hud-voice").disabled=false}
  function draw(result){
   const c=$("hud-chart"),ctx=c.getContext("2d");if(!ctx)return;const a=result.baseline.series,b=result.candidate.series,w=c.width,h=c.height,max=Math.max(...a.map(x=>x.p95),...b.map(x=>x.p95),1),xx=i=>42+i/(b.length-1)*(w-58),yy=v=>h-28-v/max*(h-46);ctx.clearRect(0,0,w,h);
   ctx.font="11px system-ui";ctx.fillStyle="#a3a7b0";ctx.strokeStyle="#30343a";
@@ -66,21 +66,21 @@
  }
  function renderBranch(index){current=branches[index]??null;if(!current)return;currentIndex=index;$("hud-sim-result").hidden=false;const a=current.baseline.summary,b=current.candidate.summary;draw(current);
   const root=$("hud-sim-values");root.replaceChildren(row("Median · reference → candidate",money(a.p50)+" → "+money(b.p50)),row("Candidate percentile band",money(b.p05)+" – "+money(b.p95)),row("Candidate modeled loss frequency",pct(b.lossFrequency),b.paths+" seeded paths"));
-  const findings=$("hud-challenges");findings.replaceChildren();for(const f of current.findings)findings.append(row(f.domain,f.finding,f.value===null?"Review required":f.value.toFixed(2)));
+  const assumptions=$("hud-assumptions");assumptions.replaceChildren(row("Scenario assumptions",current.candidate.name.toUpperCase(),"Shock "+(current.candidate.input.shockBps/100).toFixed(1)+"% · probability "+(current.candidate.input.probabilityBps/100).toFixed(1)+"% per period"),row("Seed / horizon",String(current.candidate.input.seed)+" / "+current.candidate.input.periods+" periods","Initial hypothetical value "+money(current.candidate.input.initial)));const findings=$("hud-challenges");findings.replaceChildren();for(const f of current.findings)findings.append(row(f.domain,f.finding,f.value===null?"Review required":f.value.toFixed(2)));
   const seal=journal[index];put("hud-branch-status","Branch "+(index+1)+" / "+branches.length+" · "+current.candidate.name+" · local draft only");put("hud-branch-digest",seal.hash);put("hud-branch-parent",seal.parent===null?"Reference root":"Branch "+seal.parent);const range=$("hud-branch-range");range.max=String(branches.length);range.value=String(index+1);put("hud-branch-position",String(index+1));const parent=seal.parent===null?null:journal[seal.parent-1];if(parent){const d=model.branchDiff(parent.artifact,seal.artifact);put("hud-branch-delta","From parent: median "+money(d.median)+" · P05 "+money(d.p05)+" · loss frequency "+d.lossPercentagePoints.toFixed(2)+" pp")}else put("hud-branch-delta","Reference root: no preceding local branch.");put("hud-draft-title",current.candidate.name.toUpperCase()+" SCENARIO");$("hud-branch").value=String(index);
  }
  function run(){
   const scenario=model.parseCommand($("hud-command").value);cancelSimulation();if(!scenario){put("hud-simulation-status","Unsupported command. Try stress test or severe stress.");return}
   if(branches.length>=8){put("hud-simulation-status","Session branch limit reached. Close canvas to reset.");return}
-  const id=job,parent=currentIndex<0?null:currentIndex+1;put("hud-simulation-status","Running 4,096-path local preview…");$("hud-run").disabled=true;
+  const id=job,parent=currentIndex<0?null:currentIndex+1;const progress=$("hud-compute-trace");progress.replaceChildren();put("hud-simulation-status","Running 4,096-path local preview…");$("hud-run").disabled=true;
   try{worker=new Worker("/hud/worker.js");deadline=setTimeout(()=>{cancelSimulation();put("hud-simulation-status","Simulation deadline; no new result.")},5000);
-   worker.onmessage=async e=>{const v=e.data;if(id!==job||!dialog.open)return;if(v.id!==id||v.error||v.productionAuthority!==false||v.candidate?.name!==scenario||v.baseline?.name!=="base"){cancelSimulation();put("hud-simulation-status","Simulation unavailable.");return}
+   worker.onmessage=async e=>{const v=e.data;if(id!==job||!dialog.open)return;if(v.id===id&&v.productionAuthority===false&&["REFERENCE_COMPUTED","CANDIDATE_COMPUTED"].includes(v.stage)&&v.paths===4096){progress.append(row(v.stage.replaceAll("_"," "),v.paths+" paths"));return}if(v.id!==id||v.error||v.productionAuthority!==false||v.candidate?.name!==scenario||v.baseline?.name!=="base"){cancelSimulation();put("hud-simulation-status","Simulation unavailable.");return}
     try{
      const seal=await model.appendBranch(journal,v,parent);
      if(id!==job||!dialog.open)return;
      await model.verifyJournal([...journal,seal]);
      if(id!==job||!dialog.open)return;
-     journal.push(seal);
+     journal.push(seal);progress.append(row("BRANCH VERIFIED","Local SHA-256 link verified"));
     }catch{if(id===job){cancelSimulation();put("hud-simulation-status","Branch integrity verification failed.")}return}
     cancelSimulation();branches.push(v);const option=el("option","Branch "+branches.length+" / "+scenario);option.value=String(branches.length-1);$("hud-branch").append(option);renderBranch(branches.length-1);put("hud-simulation-status","PREVIEW COMPLETE · deterministic synthetic assumptions")};
    worker.onerror=()=>{if(id===job){cancelSimulation();put("hud-simulation-status","Simulation unavailable.")}};worker.postMessage({id,scenario});
@@ -93,13 +93,22 @@
   try{const r=new Recognition();if(!("processLocally" in r)||await Recognition.available({langs:["en-US"],processLocally:true})!=="available")throw Error("local unavailable");if(generation!==voiceGeneration||!dialog.open)return;
    r.processLocally=true;r.lang="en-US";r.continuous=false;r.interimResults=false;recognition=r;
    r.onresult=e=>{if(generation!==voiceGeneration||!dialog.open)return;$("hud-command").value=String(e.results[0][0].transcript).slice(0,240);put("hud-simulation-status","Transcript ready. Confirm with Run preview.")};
-   r.onerror=()=>{if(generation===voiceGeneration)put("hud-simulation-status","Local speech unavailable; type a command.")};r.onend=()=>{if(generation===voiceGeneration){recognition=null;$("hud-voice").disabled=false}};r.start();put("hud-simulation-status","Listening on-device · no automatic execution.");
+   r.onerror=()=>{if(generation===voiceGeneration)put("hud-simulation-status","Local speech unavailable; type a command.")};r.onend=()=>{if(generation===voiceGeneration){clearTimeout(voiceDeadline);recognition=null;$("hud-voice").disabled=false}};r.start();voiceDeadline=setTimeout(()=>{if(generation===voiceGeneration){stopVoice();put("hud-simulation-status","Local listening window ended. Type or retry.")}},12000);put("hud-simulation-status","Listening on-device · no automatic execution.");
   }catch{if(generation===voiceGeneration){stopVoice();put("hud-simulation-status","On-device speech unavailable. Type a command.")}}
+ }
+ async function replayImport(){
+  cancelSimulation();const id=job,file=$("hud-import").files?.[0];if(!file)return;
+  if(file.size<1||file.size>512*1024){put("hud-import-status","Draft exceeds local file budget.");return}
+  put("hud-import-status","Verifying local draft…");$("hud-run").disabled=true;
+  try{const text=await file.text();if(id!==job||!dialog.open)return;const imported=JSON.parse(text);worker=new Worker("/hud/worker.js");deadline=setTimeout(()=>{cancelSimulation();put("hud-import-status","Replay deadline exceeded.")},8000);
+   worker.onmessage=e=>{if(id!==job||!dialog.open)return;const v=e.data;if(v.id!==id||v.productionAuthority!==false||v.replay?.verified!==true){cancelSimulation();put("hud-import-status","Draft rejected.");return}cancelSimulation();put("hud-import-status","VERIFIED · "+v.replay.branches+" branch(es) · "+v.replay.scenario+" · "+v.replay.head)};
+   worker.onerror=()=>{if(id===job){cancelSimulation();put("hud-import-status","Draft rejected.")}};worker.postMessage({id,mode:"verify-draft",draft:imported});
+  }catch{if(id===job){cancelSimulation();put("hud-import-status","Draft rejected.")}}
  }
  function add(){if(!current||!journal[currentIndex])return;draft=structuredClone({selected:journal[currentIndex].hash,sequence:currentIndex+1,journal:journal.slice(0,currentIndex+1)});put("hud-drop-status","Draft added · "+current.candidate.name+" · digest bound · no Mav writes.");$("hud-export").disabled=false}
  $("hud-canvas-open").addEventListener("click",()=>dialog.showModal());$("hud-canvas-close").addEventListener("click",()=>dialog.close());
- dialog.addEventListener("close",()=>{cancelSimulation();stopVoice();branches=[];journal=[];current=null;currentIndex=-1;draft=null;dragToken=null;$("hud-branch").replaceChildren();$("hud-sim-result").hidden=true;$("hud-export").disabled=true;put("hud-drop-status","Empty · no Mav writes.");put("hud-simulation-status","Awaiting explicit command.");$("hud-command").value=""});
- $("hud-run").addEventListener("click",run);$("hud-voice").addEventListener("click",voice);$("hud-branch").addEventListener("change",()=>renderBranch(Number($("hud-branch").value)));$("hud-branch-range").addEventListener("input",()=>renderBranch(Number($("hud-branch-range").value)-1));$("hud-add").addEventListener("click",add);
+ dialog.addEventListener("close",()=>{cancelSimulation();stopVoice();branches=[];journal=[];current=null;currentIndex=-1;draft=null;dragToken=null;$("hud-branch").replaceChildren();$("hud-sim-result").hidden=true;$("hud-export").disabled=true;put("hud-drop-status","Empty · no Mav writes.");put("hud-simulation-status","Awaiting explicit command.");$("hud-command").value="";$("hud-import").value="";$("hud-compute-trace").replaceChildren();put("hud-import-status","No local draft selected.")});
+ $("hud-import").addEventListener("change",replayImport);$("hud-run").addEventListener("click",run);$("hud-voice").addEventListener("click",voice);$("hud-branch").addEventListener("change",()=>renderBranch(Number($("hud-branch").value)));$("hud-branch-range").addEventListener("input",()=>renderBranch(Number($("hud-branch-range").value)-1));$("hud-add").addEventListener("click",add);
  $("hud-draft-card").addEventListener("dragstart",e=>{if(!current)return;dragToken=String(current.id);e.dataTransfer.setData("text/plain",dragToken);e.dataTransfer.effectAllowed="copy"});$("hud-draft-card").addEventListener("dragend",()=>{dragToken=null});$("hud-drop").addEventListener("dragover",e=>{if(dragToken!==null)e.preventDefault()});$("hud-drop").addEventListener("drop",e=>{e.preventDefault();if(dragToken!==null&&e.dataTransfer.getData("text/plain")===dragToken)add();dragToken=null});
  $("hud-export").addEventListener("click",()=>{if(!draft)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:1,mode:"synthetic-local-draft",productionAuthority:false,selected:draft.selected,sequence:draft.sequence,journal:draft.journal},null,2)],{type:"application/json"})),a=el("a");a.href=url;a.download="mav-synthetic-scenario.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 })();

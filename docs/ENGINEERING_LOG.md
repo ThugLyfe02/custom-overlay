@@ -358,3 +358,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XX-C / verifiable scenario branches
 - HUD foundation 29de880f7656a5c52d7a8983294314979310bb3b passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47584498581 (248 tests; original Chrome suite).
 - Added SHA-256 branch journal, exact parent and previous binding, local scenario time-shift slider, parent outcome comparison and digest-bound draft export. One test checks digest tamper and numerical replay of rehashed invalid data. Extended browser assertions. Pending CI. Local unsiged chain, no external trust or production mutation.
+
+## 2026-12-05 — Phase XX-D / portable replay and observed worker progress
+- 6cb90e3aed38edaf8d4af8fff9c32f1be757c523 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47584568797 (248 tests; Chrome HUD; 35-file manifest). a4bf7c03ca2d06b4f1d57360f60b305b46123bb4 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47584716554 (249 tests; branch slider and digest).
+- Added exact portable draft envelope verifier, browser-local worker import/replay, separate CLI and CI verification of actual captured browser export payload, observed reference/candidate completion and branch integrity events, numerical assumptions X-ray, bounded local voice listening. Added one test and browser assertions; two new artifact entries. CI requests software WebGL for trusted local content, no hardware certification. Pending CI. No actual pitch analysis, Mav write or personal capture.

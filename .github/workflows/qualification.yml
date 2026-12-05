@@ -80,6 +80,8 @@ jobs:
         run: node apex/recovery-qualify.js > recovery.json
       - name: Concurrent single-flight qualification
         run: node apex/single-flight-qualify.js > single-flight.json
+      - name: Replay browser-exported HUD draft
+        run: node observatory/hud-verify.js hud-draft.json > hud-replay.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -121,6 +123,8 @@ jobs:
             hud-telemetry.png
             hud-canvas.png
             hud-mobile.png
+            hud-draft.json
+            hud-replay.json
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json
