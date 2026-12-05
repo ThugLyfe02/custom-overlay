@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check engine.js && node --check app.js && node --check observatory/console.js
-      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js
+      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
       - run: node kernel/qualify.js > kernel.json
@@ -54,6 +54,8 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
           test -n "$CHROME_BIN"
           node observatory/browser-qualify.js > browser.json
+      - name: Cognitive evolution qualification
+        run: node intelligence/qualify.js > rsi.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -73,6 +75,7 @@ jobs:
             wal.json
             wasm.json
             scheduler.json
+            rsi.json
             browser.json
             browser-desktop.png
             browser-mobile.png

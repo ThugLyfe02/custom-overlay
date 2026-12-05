@@ -119,3 +119,13 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Added exact-file Ed25519 qualification manifest, independently pinnable public-key verification, tamper/identity/path tests and ephemeral CI signing smoke. No independent signer or private key custody configured.
 - Added real Chrome CI qualification for desktop/mobile overflow, historical replay, pause/resume, disconnection, exceptions; screenshots and report included in evidence package. Five additional automated tests plus separate browser harness. Pending CI at commit time. See docs/OBSERVATORY-V2.md.
 - Browser checks are targeted, not comprehensive visual/accessibility certification. Public repo and synthetic-only authority unchanged.
+
+## 2026-12-05 — Phase X confirmation
+- Commit 60a796f783d1781f78f44c05b564027ed8bafe23 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47415556789. Temporal Observatory browser checks and ephemeral manifest qualification completed.
+
+## 2026-12-05 — Phase XI / Cognitive evolution
+- Added NESHAMA bounded asynchronous task evaluator, independent readiness oracle, closed pure fused micro-skill, distinct fixture qualification, negative mutants and shadow-only reviewed registry. Tokens and delight remain null when unmeasured.
+- Added OMNIS tenant-scoped bitemporal n-ary graph, versioned evidence, explicit analogical hypotheses, bounded traversal, current revocation cascade including historical queries.
+- Added PHANTOM opt-in coarse context calibration with held-out lower confidence bound, bounded pure speculation, exact scope/input/epoch/model/skill binding, TTL, one-time release, explicit misses and consent invalidation. No raw keystrokes, screen or cursor telemetry.
+- Added 14 tests and integrated synthetic benchmark, rsi.json in qualification manifest. CI pending at commit time. See docs/COGNITIVE-EVOLUTION.md.
+- No actual LLM/LoRA training, automatic code/UI mutation, production IAM, real data, user behavior capture, independently verified commercial prediction or production authority. Public repository.

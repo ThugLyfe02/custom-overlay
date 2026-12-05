@@ -1,0 +1,31 @@
+"use strict";
+const assert=require("node:assert/strict"),{performance}=require("node:perf_hooks"),N=require("./neshama"),{Hypergraph}=require("./hypergraph"),{Phantom}=require("./phantom"),F=require("./fixtures"),{digest}=require("./scope");
+const percentile=xs=>{const a=[...xs].sort((x,y)=>x-y);return {n:a.length,p50Ms:a[Math.ceil(a.length*.5)-1],p99Ms:a[Math.ceil(a.length*.99)-1]}};
+async function qualify(){
+ const training=N.fixtures(20261204,512),keys=new Set(training.map(digest)),holdout=N.fixtures(20261205,2048).filter(x=>!keys.has(digest(x)));
+ const registry=new N.ShadowSkills(),reports=["fused-v1","omit-visibility","strict-freshness"].map(variant=>registry.register({training,holdout,variant}));assert.equal(reports.filter(x=>x.eligibleForHumanReview).length,1);
+ const winner=reports[0];registry.approve(winner.skillVersion,{reviewer:"synthetic-reviewer",decision:"SHADOW_ONLY"});
+ const evaluator=new N.Evaluator({maxQueued:32,maxRecords:4096}),baseline=[],candidate=[];
+ for(let i=0;i<holdout.length;i++){
+  const raw=holdout[i];let a,b,ta,tb;
+  const old=()=>{const t=performance.now();a=N.staged(raw);ta=performance.now()-t},fused=()=>{const t=performance.now();b=registry.execute(winner.skillVersion,raw);tb=performance.now()-t};
+  if(i%2){fused();old()}else{old();fused()}
+  baseline.push(ta);candidate.push(tb);
+  const grade=await evaluator.submit({traceId:"trace-"+i,task:N.TASK,raw,execution:b,latencyMs:tb});assert.equal(grade.record.correct,true);assert.deepEqual(a.result,b.result);
+ }
+ await evaluator.close();
+ const g=F.populate(new Hypergraph()),before=g.query(F.scope,{seed:"deal",validAt:20,knownAt:20,maxDepth:3}),model=F.calibration();let now=0,actual=F.scope;
+ const phantom=new Phantom({model,currentScope:()=>actual,graphEpoch:s=>g.epoch(s),clock:()=>now,maxComputations:256,maxEntries:8,ttlMs:20});
+ let hits=0,misses=0;
+ // Synthetic execution path checks, separate from calibration data.
+ for(let i=0;i<100;i++){
+  const raw={...F.input,asOf:F.input.asOf+i};const prepared=phantom.prepare(F.scope,{context:i%5===0?"map-opened":"deal-opened",raw});
+  const r=phantom.trigger(F.scope,{intent:"readiness",raw});
+  if(i%5===0){assert.equal(prepared.status,"ABSTAIN");assert.equal(r.status,"MISS");misses++}else{assert.equal(r.status,"HIT");assert.deepEqual(r.result,N.oracle(raw));hits++}now++;
+ }
+ phantom.prepare(F.scope,{context:"deal-opened",raw:F.input});g.revoke(F.scope,{kind:"node",id:"least-authority",knownAt:30});assert.equal(phantom.trigger(F.scope,{intent:"readiness",raw:F.input}).status,"MISS");
+ const after=g.query(F.scope,{seed:"deal",validAt:20,knownAt:20,maxDepth:3});assert.ok(after.edges.every(e=>!e.members.includes("least-authority")));
+ return {mode:"synthetic-rsi",productionPromotion:false,neshama:{reports,evaluation:evaluator.summary(),timing:{baseline:percentile(baseline),fused:percentile(candidate)},notes:"Dispatches are local deterministic stages, not LLM calls. No measured tokens or delight."},hypergraph:{before:{nodes:before.nodes.length,edges:before.edges.length},after:{nodes:after.nodes.length,edges:after.edges.length},revocationVerified:true,epoch:g.epoch(F.scope)},phantom:{calibration:model.report(),execution:{hits,misses},metrics:phantom.metrics(),notes:"Synthetic calibration and fixed pure tasks; not real user intent accuracy or zero latency."}};
+}
+if(require.main===module)qualify().then(r=>{console.error("RSI: "+r.neshama.evaluation.graded+" independently graded tasks; "+r.neshama.reports.filter(x=>x.eligibleForHumanReview).length+" review-eligible skill; "+r.phantom.execution.hits+" synthetic cache hits; "+r.phantom.execution.misses+" abstention misses; revocation verified");console.log(JSON.stringify(r,null,2))}).catch(e=>{console.error(e);process.exitCode=1});
+module.exports={qualify};
