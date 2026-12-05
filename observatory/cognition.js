@@ -32,7 +32,7 @@ function renderApex(a){
    if(task.job==="entities")text+=" · "+v.conflicts+" conflict";
    if(task.job==="redline")text+=" · "+v.changes.length+" draft changes";
    if(task.job==="workflow")text+=" · "+v.externalActions+" external actions";
-   card.append(el("p",text,"note"));
+   const line=el("p",text,"note");if(task.job==="stress"||task.job==="redline"){line.dataset.hudContext=task.job==="stress"?"context-risk":"context-legal";line.tabIndex=0}card.append(line);
   }
   grid.append(card);
  }
@@ -53,7 +53,7 @@ function renderConvergence(c){
  put("continuity-reuse",String(v.restartReuse.results));put("continuity-budget",v.spent+" / "+v.budget);put("continuity-states",String(v.disclosure.reference.states));put("continuity-mutants",String(v.disclosure.mutants.filter(x=>x.killed).length));put("continuity-compute",String(v.restartReuse.newComputations));put("continuity-recall",v.recall.revokedReleaseDenied?"DENIED":"UNVERIFIED");put("continuity-transitions",String(v.disclosure.reference.checks));
  missionEvidence=c.missions;put("conv-events",String(c.flightEvents));put("conv-recovered",c.releaseRecovered&&c.flightRecovered?"VERIFIED":"UNVERIFIED");put("conv-repeat",String(c.repeatComputations));put("conv-revoke",c.revoked);
  const root=$("conv-missions"),select=$("conv-select");root.replaceChildren();select.replaceChildren(el("option","Select mission"));select.firstChild.value="";
- for(const [i,m] of c.missions.entries()){const row=el("div",undefined,"skill-row");row.append(el("strong","Mission "+(i+1)),el("span",m.receipts+" verified receipts · "+m.findings.length+" findings"),el("b",m.status));root.append(row);const option=el("option","Mission "+(i+1)+" — "+m.status);option.value=String(i);select.append(option)}
+ for(const [i,m] of c.missions.entries()){const row=el("div",undefined,"skill-row");row.dataset.hudContext="context-mission-"+i;row.tabIndex=0;row.append(el("strong","Mission "+(i+1)),el("span",m.receipts+" verified receipts · "+m.findings.length+" findings"),el("b",m.status));root.append(row);const option=el("option","Mission "+(i+1)+" — "+m.status);option.value=String(i);select.append(option)}
  select.value="0";inspectMission();put("conv-allocation","Selected: "+c.allocation.selected.join(", ")+"; "+c.allocation.spent+" modeled research units. Constructed uncertainty estimates, not financial value.");
 }
 function renderResilience(v){
@@ -82,12 +82,13 @@ function render(r){
  const horizon=$("horizons");horizon.replaceChildren();for(const h of p.multiHorizon.calibration["deal-opened"]){const row=el("div",undefined,"confidence-row");row.append(el("strong","Step "+h.horizon+" / "+h.intent),el("span",(h.prefixQualified?"PREFIX QUALIFIED":"ABSTAIN")+" · joint lower 95% "+pct(h.lower95)));horizon.append(row)}
  layoutEvidence=r.layout;previewed=false;applyOrder(canonicalPanels);$("layout-toggle").disabled=!layoutEvidence.eligibleForPreview;put("layout-toggle","Preview qualified order");put("layout-result",layoutEvidence.baseline.logicalSteps+" → "+layoutEvidence.candidate.logicalSteps+" logical navigation steps across "+layoutEvidence.holdoutSamples+" held-out synthetic tasks. "+(layoutEvidence.eligibleForPreview?"Candidate eligible for local preview.":"Candidate rejected."));
  put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);renderResilience(r.resilience);$("cog-report").hidden=false;
+ if(window.MavHudContext){try{window.dispatchEvent(new CustomEvent("mav-hud-context",{detail:window.MavHudContext.project(r)}))}catch{window.dispatchEvent(new Event("mav-hud-context-clear"))}}
 }
 async function refresh(){
  const g=++generation;controller?.abort();clearTimeout(timer);const c=new AbortController();controller=c;const deadline=setTimeout(()=>c.abort(),3000);
  try{const res=await fetch("/api/observatory/v1/cognition",{signal:c.signal,cache:"no-store",credentials:"omit"});if(!res.ok)throw Error("unavailable");const d=await res.json();if(g!==generation)return;if(d?.format!==1||d.mode!=="synthetic-cognition"||d.productionAuthority!==false)throw Error("invalid evidence");
  put("cog-status",d.status);if(d.status==="COMPLETE"){render(d.report);put("cog-detail","Completed local synthetic qualification.");return}
- $("cog-report").hidden=true;put("cog-detail",d.status==="DISABLED"?"Launch with --cognitive.":d.status==="RUNNING"?"Evaluating isolated fixture tasks.":"Qualification failed.");if(d.status==="RUNNING")timer=setTimeout(refresh,600);
- }catch{if(g===generation){$("cog-report").hidden=true;put("cog-status","EVIDENCE UNAVAILABLE");put("cog-detail","Local report could not be verified.")}}finally{clearTimeout(deadline)}
+ $("cog-report").hidden=true;window.dispatchEvent(new Event("mav-hud-context-clear"));put("cog-detail",d.status==="DISABLED"?"Launch with --cognitive.":d.status==="RUNNING"?"Evaluating isolated fixture tasks.":"Qualification failed.");if(d.status==="RUNNING")timer=setTimeout(refresh,600);
+ }catch{if(g===generation){$("cog-report").hidden=true;window.dispatchEvent(new Event("mav-hud-context-clear"));put("cog-status","EVIDENCE UNAVAILABLE");put("cog-detail","Local report could not be verified.")}}finally{clearTimeout(deadline)}
 }
 $("cog-refresh").addEventListener("click",refresh);refresh();

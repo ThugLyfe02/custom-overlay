@@ -49,3 +49,5 @@ Phase XIX-B: recovery and single-flight reports connected to the actual isolated
 Phase XIX confirmed: durable publication, exact historical anchor checks, signed recovery admission and dedicated recovery/compute Observatory passed all 244 tests in run 47583760582, with real Chrome and 32-file evidence manifest. No deleted tracked files. Distributed recovery/storage and production integration remain blocked.
 
 Phase XX: Field HUD connected to the synthetic Observatory and typed evidence; fixed WebGL renderer/fallback, historical comparison and local worker scenario branches/draft tray. On-device voice requires browser support and explicit confirmation. Actual Mav embed, general DOM/pixel inspection, real multimodal agent workflows and live integrations remain blocked. Pending qualification.
+
+Phase XX-E: shared HUD on kernel and cognition pages, explicit quantitative/legal/mission/RSI context projections and local evidence replay. Real production embed, general multimodal reasoning and actual voice support remain separate gates.

@@ -1,16 +1,17 @@
 "use strict";
 (function(){
  const $=id=>document.getElementById(id),put=(id,v)=>{$(id).textContent=v},el=(tag,v,cls)=>{const n=document.createElement(tag);if(v!==undefined)n.textContent=v;if(cls)n.className=cls;return n};
- const model=window.MavHudModel, shell=$("hud-shell"),dialog=$("hud-canvas"),launch=$("hud-launch"),services=$("hud-service");
- let evidence=null,selected="",tab="xray",gpu=null,diffController=null,diffGeneration=0,rsiGeneration=0,worker=null,job=0,deadline=null,recognition=null,voiceDeadline=null,voiceGeneration=0,branches=[],journal=[],current=null,currentIndex=-1,draft=null,dragToken=null;
+ const standalone=location.pathname.startsWith("/cognition/"),model=window.MavHudModel, shell=$("hud-shell"),dialog=$("hud-canvas"),launch=$("hud-launch"),services=$("hud-service");
+ let evidence=null,contexts=new Map(),pollTimer=null,pollGeneration=0,pollAbort=null,selected="",tab="xray",gpu=null,diffController=null,diffGeneration=0,rsiGeneration=0,worker=null,job=0,deadline=null,recognition=null,voiceDeadline=null,voiceGeneration=0,branches=[],journal=[],current=null,currentIndex=-1,draft=null,dragToken=null;
  const pct=n=>(n*100).toFixed(1)+"%",money=n=>Math.round(n).toLocaleString("en-US"),row=(title,value,detail)=>{const d=el("div",undefined,"hud-result-row");d.append(el("small",title),el("strong",value));if(detail)d.append(el("small",detail));return d};
  for(const name of model.SERVICES){const o=el("option",name);o.value=name;services.append(o)}
  function selectTab(next){tab=next;for(const b of shell.querySelectorAll("[data-hud-tab]")){const active=b.dataset.hudTab===next;b.setAttribute("aria-pressed",String(active));$("hud-"+b.dataset.hudTab).hidden=!active}if(next==="telemetry"){renderGraph();readRsi()}}
  function inspect(name){
-  if(!model.SERVICES.includes(name))return;selected=name;services.value=name;renderXray();
+  if(!model.SERVICES.includes(name)&&!contexts.has(name))return;selected=name;services.value=name;renderXray();
  }
  function renderXray(){
   const root=$("hud-xray-data");root.replaceChildren();$("hud-inspect-history").disabled=!evidence;
+  if(contexts.has(selected)){const c=contexts.get(selected);root.append(row("Historical qualification",c.label,"No current health or operational authority"));for(const [label,value] of c.rows)root.append(row(label,value));return}
   if(!evidence||!selected){root.append(el("p","No registered evidence selected.","note"));return}
   const x=evidence.projection.services[selected];if(!x)return;
   root.append(row(selected,String(x.displayStatus).toUpperCase(),"Freshness: "+x.freshness),row("Observed status",String(x.status),"Version "+x.sourceVersion+" · sequence "+evidence.integrity.sequence),row("Evidence reference",x.evidence??"No observation"),row("Verified chain tip",evidence.integrity.head),row("Interpretation",x.freshness!=="fresh"?"ABSTAIN — not current":x.displayStatus==="available"?"Observation only — not authorization":"Review degraded or unavailable observation","Synthetic source; no independent commercial evidence."));
@@ -43,15 +44,21 @@
    put("hud-rsi",d.status==="COMPLETE"&&d.productionAuthority===false&&n?"QUALIFICATION · "+n.evaluation.graded+" graded tasks · "+n.reports.filter(x=>x.eligibleForHumanReview).length+" review-eligible skill(s). Not live agent thoughts.":"Cognitive qualification: "+d.status);
   }catch{if(g===rsiGeneration)put("hud-rsi","Qualification unavailable.")}
  }
- function clear(reason){evidence=null;services.disabled=true;put("hud-status",reason);put("hud-launch-state","STANDBY");rsiGeneration++;put("hud-rsi","No current qualification connection.");renderXray();bounds();if(tab==="telemetry")renderGraph()}
+ function clear(reason){evidence=null;services.disabled=contexts.size===0;put("hud-status",reason);put("hud-launch-state","STANDBY");rsiGeneration++;put("hud-rsi","No current qualification connection.");renderXray();bounds();if(tab==="telemetry")renderGraph()}
+ window.addEventListener("mav-hud-context",e=>{
+  contexts=new Map(e.detail.map(x=>[x.id,x]));for(const option of Array.from(services.options))if(option.value.startsWith("context-"))option.remove();for(const c of contexts.values()){const o=el("option",c.label);o.value=c.id;services.append(o)}services.disabled=!evidence&&!contexts.size;if(!contexts.has(selected)&&selected.startsWith("context-"))selected="";services.value=selected;renderXray();
+ });
+ window.addEventListener("mav-hud-context-clear",()=>{contexts.clear();for(const o of Array.from(services.options))if(o.value.startsWith("context-"))o.remove();if(selected.startsWith("context-"))selected="";services.value=selected;services.disabled=!evidence;renderXray()});
  window.addEventListener("mav-hud-evidence",e=>{const d=e.detail;if(d?.productionAuthority!==false||!d.integrity||!d.projection?.services)return; evidence=d;services.disabled=false;put("hud-launch-state","LOCAL");put("hud-status","LOCAL EVIDENCE · SEQ "+d.integrity.sequence);if(!shell.hidden){bounds();renderXray();if(tab==="telemetry")renderGraph()}});
- window.addEventListener("mav-hud-clear",e=>clear(String(e.detail)));document.addEventListener("visibilitychange",()=>{if(document.hidden){clear("Evidence suspended");stopVoice();cancelSimulation()}});
- function open(){shell.hidden=false;launch.setAttribute("aria-expanded","true");bounds();renderXray();selectTab(tab);$("hud-close").focus()}
- function close(){shell.hidden=true;launch.setAttribute("aria-expanded","false");clearDiff("HUD closed.");rsiGeneration++;launch.focus()}
+ window.addEventListener("mav-hud-clear",e=>clear(String(e.detail)));document.addEventListener("visibilitychange",()=>{if(document.hidden){stopPoll();clear("Evidence suspended");stopVoice();cancelSimulation()}else if(standalone&&!shell.hidden)poll()});
+ function stopPoll(){pollGeneration++;pollAbort?.abort();clearTimeout(pollTimer)}
+ async function poll(){if(!standalone||shell.hidden||document.hidden)return;const g=++pollGeneration,c=new AbortController();pollAbort=c;const deadline=setTimeout(()=>c.abort(),2500);try{const res=await fetch("/api/observatory/v1",{signal:c.signal,cache:"no-store",credentials:"omit"});if(!res.ok)throw Error("unavailable");const d=await res.json();if(g!==pollGeneration)return;if(d.productionAuthority!==false||!d.health?.ready||!d.integrity||!d.projection)throw Error("unavailable");window.dispatchEvent(new CustomEvent("mav-hud-evidence",{detail:d}))}catch{if(g===pollGeneration)clear("No current kernel evidence")}finally{clearTimeout(deadline);if(g===pollGeneration&&!shell.hidden&&!document.hidden)pollTimer=setTimeout(poll,1000)}}
+ function open(){shell.hidden=false;launch.setAttribute("aria-expanded","true");bounds();renderXray();selectTab(tab);if(standalone)poll();$("hud-close").focus()}
+ function close(){stopPoll();shell.hidden=true;launch.setAttribute("aria-expanded","false");clearDiff("HUD closed.");rsiGeneration++;launch.focus()}
  launch.addEventListener("click",()=>shell.hidden?open():close());$("hud-close").addEventListener("click",close);
  shell.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close()}});
  for(const b of shell.querySelectorAll("[data-hud-tab]"))b.addEventListener("click",()=>selectTab(b.dataset.hudTab));
- services.addEventListener("change",()=>inspect(services.value));const target=e=>{if(shell.hidden||tab!=="xray"||!evidence)return;const n=e.target.closest?.("#services [data-hud-service]");if(n)inspect(n.dataset.hudService)};
+ services.addEventListener("change",()=>inspect(services.value));const target=e=>{if(shell.hidden||tab!=="xray")return;const n=e.target.closest?.("#services [data-hud-service]"),c=e.target.closest?.("#cog-report [data-hud-context]");if(c&&contexts.has(c.dataset.hudContext))inspect(c.dataset.hudContext);else if(n&&evidence)inspect(n.dataset.hudService)};
  document.addEventListener("pointerover",target);document.addEventListener("focusin",target);
  $("hud-inspect-history").addEventListener("click",()=>{selectTab("timeline");compare()});
  for(const id of ["hud-from","hud-to"])$(id).addEventListener("input",()=>{const a=$("hud-from"),b=$("hud-to");if(Number(a.value)>Number(b.value)){if(id==="hud-from")b.value=a.value;else a.value=b.value}put("hud-from-label",a.value);put("hud-to-label",b.value);clearDiff("Verify selected range.")});$("hud-diff").addEventListener("click",compare);$("hud-gpu").addEventListener("hud-graph-lost",()=>{if(evidence)renderGraph()});

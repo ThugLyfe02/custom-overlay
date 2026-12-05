@@ -17,6 +17,7 @@ const assets=new Map([
  ["/cognition/",["observatory/cognition.html","text/html; charset=utf-8"]],
  ["/cognition/cognition.js",["observatory/cognition.js","text/javascript; charset=utf-8"]],
  ["/cognition/cognition.css",["observatory/cognition.css","text/css; charset=utf-8"]],
+ ["/hud/context.js",["observatory/hud-context.js","text/javascript; charset=utf-8"]],
  ["/hud/model.js",["observatory/hud-model.js","text/javascript; charset=utf-8"]],
  ["/hud/worker.js",["observatory/hud-worker.js","text/javascript; charset=utf-8"]],
  ["/hud/gpu.js",["observatory/hud-gpu.js","text/javascript; charset=utf-8"]],
@@ -34,7 +35,8 @@ function send(req,res,code,type,body,extra={}){
 }
 async function start({port=8765,backend="process",demo=false,cognitive=false}={}){
  if(!Number.isInteger(port)||port<0||port>65535||typeof demo!=="boolean"||typeof cognitive!=="boolean")throw Error("invalid observatory options");
- const files=new Map([...assets].map(([url,[file,type]])=>[url,{type,data:fs.readFileSync(path.join(ROOT,file))}]));
+ const hud=fs.readFileSync(path.join(ROOT,"observatory/hud-shell.html"),"utf8");
+ const files=new Map([...assets].map(([url,[file,type]])=>{const raw=fs.readFileSync(path.join(ROOT,file));return [url,{type,data:type.startsWith("text/html")?Buffer.from(raw.toString("utf8").replace("<!-- MAV-HUD -->",hud)):raw}]}));
  const runtime=await new Phoenix({backend}).start();
  let cognitiveReport=null,cognitiveStatus=cognitive?"RUNNING":"DISABLED";
  const cognitiveJob=cognitive?runCognition():null;

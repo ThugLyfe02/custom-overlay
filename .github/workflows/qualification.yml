@@ -123,6 +123,7 @@ jobs:
             hud-telemetry.png
             hud-canvas.png
             hud-mobile.png
+            hud-context.png
             hud-draft.json
             hud-replay.json
             qualification-manifest.json
