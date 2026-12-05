@@ -2,7 +2,7 @@
 const {sign,verify,createPublicKey,createPrivateKey}=require("node:crypto");
 const {strict,id,integer,scope,scopeKey}=require("../intelligence/scope");
 const {encode}=require("../intelligence/scientific-vault"),{canonicalDigest}=require("./proof");
-const {describe}=require("./capabilities");
+const {describe}=require("./capabilities"),{ControlJournal}=require("./control-journal");
 const DOMAIN=Buffer.from("mav-sovereign/connector-snapshot/v1\n");
 const KNOWN=new Set(describe().map(x=>x.capability));
 function key(raw,type){const k=raw?.type===type?raw:type==="private"?createPrivateKey(raw):createPublicKey(raw);if(k.type!==type||k.asymmetricKeyType!=="ed25519")throw Error("Ed25519 required");return k}
@@ -13,14 +13,16 @@ function canonical(x){
 const bytes=p=>Buffer.concat([DOMAIN,encode(canonical(p))]);
 function signSnapshot(p,privateKey){const payload=canonical(p);return {payload,signature:sign(null,bytes(payload),key(privateKey,"private")).toString("base64")}}
 class SnapshotGateway{
- #providers=new Map();#authorize;#latest=new Map();#limit;
- constructor({providers,authorize,maxSnapshots=256}){
+ #providers=new Map();#control;#authorize;#latest=new Map();#limit;
+ constructor({providers,authorize,maxSnapshots=256,control=null}){
   if(!Array.isArray(providers)||providers.length<1||providers.length>32||typeof authorize!=="function"||!integer(maxSnapshots)||maxSnapshots<1||maxSnapshots>1024)throw Error("invalid gateway policy");
+  if(control!==null&&!(control instanceof ControlJournal))throw Error("invalid control journal");this.#control=control;
   this.#authorize=authorize;this.#limit=maxSnapshots;
   for(const p of providers){
    if(!strict(p,["id","publicKey","capabilities"])||!id(p.id)||this.#providers.has(p.id)||!Array.isArray(p.capabilities)||!p.capabilities.length||p.capabilities.some(c=>!KNOWN.has(c)))throw Error("invalid provider pin");
    this.#providers.set(p.id,{key:key(p.publicKey,"public"),capabilities:new Set(p.capabilities),failures:0,open:false});
   }
+  if(control)control.pinGateway(canonicalDigest({maxSnapshots,providers:[...this.#providers].map(([id,p])=>({id,key:p.key.export({type:"spki",format:"der"}).toString("hex"),capabilities:[...p.capabilities].sort()})).sort((a,b)=>a.id.localeCompare(b.id))}));
  }
  #scope(s){s=scope(s);let current;try{current=scope(this.#authorize(s.session,"connector-read"))}catch{throw Error("connector scope denied")}if(!s.optIn||scopeKey(current)!==scopeKey(s))throw Error("connector scope denied");return s}
  read(requested,envelope,now){
@@ -34,6 +36,7 @@ class SnapshotGateway{
   const k=canonicalDigest([p.scopeDigest,p.provider,p.capability]),d=canonicalDigest(p),prior=this.#latest.get(k);
   if(prior&&(p.version<prior.version||p.version===prior.version&&prior.digest!==d))throw Error("snapshot rollback or equivocation");
   if(!prior&&this.#latest.size>=this.#limit)throw Error("snapshot capacity");
+  if(this.#control)this.#control.accept(k,p.version,d);
   this.#latest.set(k,{version:p.version,digest:d});
   return {provider:p.provider,capability:p.capability,version:p.version,input:structuredClone(p.input),digest:d,expiresAt:p.expiresAt,productionAuthority:false};
  }

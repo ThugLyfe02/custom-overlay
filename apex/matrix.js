@@ -1,6 +1,6 @@
 "use strict";
 const {runPod}=require("./pod"),{ScientificVault,encode}=require("../intelligence/scientific-vault"),{scope,scopeKey,id,integer,strict}=require("../intelligence/scope");
-const {signProof,canonicalDigest}=require("./proof"),{ReleaseAuthority}=require("./release");
+const {signProof,canonicalDigest}=require("./proof"),{ReleaseAuthority}=require("./release"),{ControlJournal}=require("./control-journal");
 const POLICY=Object.freeze({
  "engineering.verify":["code-contract"],"engineering.packet-summary":["packet-contract"],
  "finance.stress":["market-fixture","risk-policy"],"finance.negotiation":["risk-policy"],
@@ -9,19 +9,22 @@ const POLICY=Object.freeze({
 });
 const ALL=[...new Set(Object.values(POLICY).flat())];
 class ApexMatrix{
- #vault;#release;#authorize;#key;#clock;#last=0;#versions=new Map(ALL.map(k=>[k,1]));#cache=new Map();#inFlight=0;#used=0;#max;#ttl;#closed=false;#metrics={computed:0,reused:0,invalidated:0,denied:0,failed:0};
- constructor({vault,authorize,privateKey,clock=()=>Date.now(),maxComputations=64,ttlMs=5000,releaseAuthority=null}){
+ #vault;#control;#release;#authorize;#key;#clock;#last=0;#versions=new Map(ALL.map(k=>[k,1]));#cache=new Map();#inFlight=0;#used=0;#max;#ttl;#closed=false;#metrics={computed:0,reused:0,invalidated:0,denied:0,failed:0};
+ constructor({vault,authorize,privateKey,clock=()=>Date.now(),maxComputations=64,ttlMs=5000,releaseAuthority=null,control=null}){
   if(!(vault instanceof ScientificVault)||typeof authorize!=="function"||!privateKey||typeof clock!=="function"||!integer(maxComputations)||maxComputations<1||maxComputations>256||!integer(ttlMs)||ttlMs<1||ttlMs>30000)throw Error("invalid matrix configuration");
   if(releaseAuthority!==null&&!(releaseAuthority instanceof ReleaseAuthority))throw Error("invalid release authority");
+  if(control!==null&&!(control instanceof ControlJournal))throw Error("invalid control journal");
+  this.#control=control;if(control)control.pinBudget(maxComputations);
   this.#release=releaseAuthority;this.#vault=vault;this.#authorize=authorize;this.#key=privateKey;this.#clock=clock;this.#max=maxComputations;this.#ttl=ttlMs;
  }
  #now(){const n=this.#clock();if(!integer(n)||n<this.#last)throw Error("matrix clock regressed");this.#last=n;return n}
  #scope(raw){const s=scope(raw);let actual;try{actual=scope(this.#authorize(s.session,"apex-read"))}catch{throw Error("scope denied")}if(!s.optIn||scopeKey(s)!==scopeKey(actual))throw Error("scope denied");return s}
  usesRelease(authority){return this.#release===authority&&authority!==null}
- dependencies(capability){if(!Object.hasOwn(POLICY,capability))throw Error("capability denied");return POLICY[capability].map(id=>({id,version:this.#versions.get(id)}))}
+ dependencies(capability){if(!Object.hasOwn(POLICY,capability))throw Error("capability denied");return POLICY[capability].map(id=>({id,version:this.#control?this.#control.dependency(id):this.#versions.get(id)}))}
  // Trusted local control plane only; never exposed over HTTP.
  advance(dependency,version){
-  if(!this.#versions.has(dependency)||!integer(version)||version<=this.#versions.get(dependency))throw Error("nonmonotonic dependency");
+  if(!this.#versions.has(dependency)||!integer(version)||version<=(this.#control?this.#control.dependency(dependency):this.#versions.get(dependency)))throw Error("nonmonotonic dependency");
+  if(this.#control)this.#control.advance(dependency,version);
   this.#versions.set(dependency,version);
   for(const [k,x] of this.#cache)if(x.dependencies.some(d=>d.id===dependency)){this.#cache.delete(k);this.#metrics.invalidated++}
  }
@@ -41,7 +44,8 @@ class ApexMatrix{
   this.#inFlight++;
   try{
    if(!entry){
-    if(this.#used>=this.#max)return deny("COMPUTE_BUDGET");
+    if(this.#control){if(!this.#control.charge(cacheKey))return deny("COMPUTE_BUDGET")}
+    else if(this.#used>=this.#max)return deny("COMPUTE_BUDGET");
     this.#used++;
     let pod;try{pod=await runPod(job.capability,input)}catch{this.#metrics.failed++;return deny("POD_FAILED")}
     this.#metrics.computed++;
@@ -66,6 +70,6 @@ class ApexMatrix{
   const results=[];for(let i=0;i<jobs.length;i+=3)results.push(...await Promise.all(jobs.slice(i,i+3).map(j=>this.execute(s,j))));
   return results;
  }
- metrics(){return {...this.#metrics,inFlight:this.#inFlight,usedComputations:this.#used,remainingComputations:this.#max-this.#used,cached:this.#cache.size,productionAuthority:false}}
+ metrics(){return {...this.#metrics,inFlight:this.#inFlight,usedComputations:this.#control?this.#control.spent():this.#used,remainingComputations:this.#max-(this.#control?this.#control.spent():this.#used),cached:this.#cache.size,productionAuthority:false}}
 }
 module.exports={ApexMatrix};

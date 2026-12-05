@@ -10,9 +10,14 @@ function chain(rows,anchor,policy){
 }
 const DEPENDENCIES=Object.freeze({"engineering.verify":["code-contract"],"finance.stress":["market-fixture","risk-policy"],"intelligence.resolve":["source-fixture"],"legal.redline":["legal-playbook"],"design.layout":["layout-policy"],"operations.plan":["workflow-policy"]});
 const ROLES=Object.freeze({engineering:"engineering.verify",risk:"finance.stress",identity:"intelligence.resolve",legal:"legal.redline",design:"design.layout",operations:"operations.plan"});
-function verifyPackage(report){
+function verifyPackage(report,{pins=null}={}){
  assert.equal(report.mode,"synthetic-convergence-qualification");assert.equal(report.productionAuthority,false);
- const s=scope(report.scope),scopeDigest=scopeKey(s),keys=report.publicKeys,tribunal=new Tribunal({reviewers:keys.reviewers.map(k=>({id:k.id,publicKey:k.pem}))}),release=new ReleaseAuthority(tribunal);
+ if(pins!==null){
+  assert.equal(canonicalDigest(report.publicKeys),canonicalDigest(pins.publicKeys),"external key pins mismatch");
+  assert.deepEqual(report.anchor,pins.flightAnchor,"external flight anchor mismatch");
+  assert.deepEqual(report.releaseAnchor,pins.releaseAnchor,"external release anchor mismatch");
+ }
+ const s=scope(report.scope),scopeDigest=scopeKey(s),keys=pins?.publicKeys??report.publicKeys,tribunal=new Tribunal({reviewers:keys.reviewers.map(k=>({id:k.id,publicKey:k.pem}))}),release=new ReleaseAuthority(tribunal);
  const releaseEvents=chain(report.releaseLog,report.releaseAnchor,tribunal.policyDigest());
  for(const row of report.releaseLog){const {action,args}=row.event;assert.ok(["propose","review","activate","revoke"].includes(action));release[action](...args)}
  const flightEvents=chain(report.flightLog,report.anchor),gateway=new SnapshotGateway({providers:[{id:"fixture-provider",publicKey:keys.provider,capabilities:describe().map(x=>x.capability)}],authorize:()=>s});
@@ -50,7 +55,7 @@ function verifyPackage(report){
   for(const r of data.receipts)assert.ok(events.some(e=>e.type==="STEP"&&e.node===r.node&&e.receipt===r.receipt&&e.status==="RESULT"));
   dossiers++;
  }
- return {mode:"synthetic-convergence-independent-replay",dossiers,receipts,snapshots,flightEvents,releaseEvents,verified:true,productionAuthority:false,trust:"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
+ return {mode:"synthetic-convergence-independent-replay",dossiers,receipts,snapshots,flightEvents,releaseEvents,verified:true,productionAuthority:false,trust:pins?"Externally supplied key and anchor pins":"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
 }
-if(require.main===module){const report=verifyPackage(JSON.parse(fs.readFileSync(process.argv[2]||"convergence.json","utf8")));console.error("CONVERGENCE REPLAY: "+report.dossiers+" dossiers, "+report.receipts+" receipts, "+report.snapshots+" signed snapshots, "+report.flightEvents+" flight events");console.log(JSON.stringify(report,null,2))}
+if(require.main===module){const report=verifyPackage(JSON.parse(fs.readFileSync(process.argv[2]||"convergence.json","utf8")),{pins:process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],"utf8")):null});console.error("CONVERGENCE REPLAY: "+report.dossiers+" dossiers, "+report.receipts+" receipts, "+report.snapshots+" signed snapshots, "+report.flightEvents+" flight events");console.log(JSON.stringify(report,null,2))}
 module.exports={verifyPackage};

@@ -1,0 +1,75 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path");
+const {canonicalDigest}=require("./proof"),{strict,id,integer}=require("../intelligence/scope");
+const HASH=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ZERO="0".repeat(64),MAX=4*1024*1024;
+function syncDir(d){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
+function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null}}
+function apply(s,e){
+ if(!e||typeof e.type!=="string")throw Error("invalid control event");
+ switch(e.type){
+ case "BUDGET":
+  if(!strict(e,["type","limit"])||!integer(e.limit)||e.limit<1||e.limit>256||s.budget!==null)throw Error("invalid budget policy");
+  s.budget=e.limit;break;
+ case "CHARGE":
+  if(!strict(e,["type","request"])||!HASH(e.request)||s.budget===null||s.spent>=s.budget)throw Error("compute budget exhausted");
+  s.spent++;break;
+ case "DEPENDENCY":
+  if(!strict(e,["type","id","version"])||!id(e.id)||!integer(e.version)||e.version<=(s.dependencies.get(e.id)??1)||!s.dependencies.has(e.id)&&s.dependencies.size>=64)throw Error("nonmonotonic dependency");
+  s.dependencies.set(e.id,e.version);break;
+ case "GATEWAY":
+  if(!strict(e,["type","policy"])||!HASH(e.policy)||s.gateway!==null)throw Error("gateway already pinned");
+  s.gateway=e.policy;break;
+ case "SNAPSHOT":{
+  if(!strict(e,["type","stream","version","digest"])||!HASH(e.stream)||!HASH(e.digest)||!integer(e.version)||e.version<1||s.gateway===null)throw Error("invalid snapshot watermark");
+  const prior=s.snapshots.get(e.stream);
+  if(prior&&e.version<=prior.version||!prior&&s.snapshots.size>=1024)throw Error("snapshot rollback or capacity");
+  s.snapshots.set(e.stream,{version:e.version,digest:e.digest});break;
+ }
+ default:throw Error("unknown control event");
+ }
+}
+class ControlJournal{
+ #dir;#fd=null;#lock=null;#head=ZERO;#sequence=0;#bytes=0;#state=initial();#failed=false;
+ constructor(directory,{anchor=null}={}){
+  this.#dir=fs.realpathSync(directory);const filename=path.join(this.#dir,"control.wal");
+  this.#lock=fs.openSync(path.join(this.#dir,"control.lock"),"wx",0o600);
+  try{
+   fs.writeFileSync(this.#lock,String(process.pid));fs.fsyncSync(this.#lock);syncDir(this.#dir);
+   const flags=fs.constants.O_RDWR|fs.constants.O_APPEND|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK;
+   try{this.#fd=fs.openSync(filename,flags)}catch(e){if(e.code!=="ENOENT"||anchor!==null)throw e;this.#fd=fs.openSync(filename,flags|fs.constants.O_CREAT|fs.constants.O_EXCL,0o600);fs.fsyncSync(this.#fd);syncDir(this.#dir)}
+   const st=fs.fstatSync(this.#fd);if(!st.isFile()||st.size>MAX)throw Error("invalid control journal");
+   const b=fs.readFileSync(this.#fd);if(b.length!==st.size||b.length&&b.at(-1)!==10)throw Error("incomplete control journal");
+   for(const line of b.toString("utf8").split("\n").slice(0,-1)){
+    const row=JSON.parse(line),body={sequence:this.#sequence+1,previous:this.#head,event:row.event};
+    if(this.#sequence>=8192||!strict(row,["sequence","previous","event","hash"])||row.sequence!==body.sequence||row.previous!==body.previous||row.hash!==canonicalDigest(body))throw Error("control integrity failure");
+    apply(this.#state,row.event);this.#sequence++;this.#head=row.hash;
+   }
+   this.#bytes=b.length;
+   if(anchor&&(anchor.sequence!==this.#sequence||anchor.head!==this.#head))throw Error("control anchor mismatch");
+  }catch(e){this.close();throw e}
+ }
+ #ready(){if(this.#fd===null||this.#failed)throw Error("control journal unavailable")}
+ #append(event){
+  this.#ready();const next=structuredClone(this.#state);apply(next,event);
+  const body={sequence:this.#sequence+1,previous:this.#head,event},row={...body,hash:canonicalDigest(body)},b=Buffer.from(JSON.stringify(row)+"\n");
+  if(this.#sequence>=8192||this.#bytes+b.length>MAX)throw Error("control journal capacity");
+  try{let n=0;while(n<b.length){const w=fs.writeSync(this.#fd,b,n,b.length-n);if(w<=0)throw Error("short control write");n+=w}fs.fsyncSync(this.#fd)}catch(e){this.#failed=true;throw e}
+  this.#state=next;this.#head=row.hash;this.#sequence++;this.#bytes+=b.length;
+ }
+ pinBudget(limit){this.#ready();if(this.#state.budget===null)this.#append({type:"BUDGET",limit});else if(this.#state.budget!==limit)throw Error("compute budget policy changed")}
+ charge(request){this.#ready();if(this.#state.budget===null)throw Error("budget not pinned");if(this.#state.spent>=this.#state.budget)return false;this.#append({type:"CHARGE",request});return true}
+ spent(){this.#ready();return this.#state.spent}
+ dependency(name){this.#ready();return this.#state.dependencies.get(name)??1}
+ advance(id,version){this.#append({type:"DEPENDENCY",id,version})}
+ pinGateway(policy){this.#ready();if(this.#state.gateway===null)this.#append({type:"GATEWAY",policy});else if(this.#state.gateway!==policy)throw Error("gateway policy pin mismatch")}
+ accept(stream,version,digest){
+  this.#ready();const prior=this.#state.snapshots.get(stream);
+  if(prior&&version===prior.version&&digest===prior.digest)return false;
+  if(prior&&version<=prior.version)throw Error("snapshot rollback or equivocation");
+  this.#append({type:"SNAPSHOT",stream,version,digest});return true;
+ }
+ report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,productionAuthority:false}}
+ anchor(){const {sequence,head}=this.report();return {sequence,head}}
+ close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"control.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("control lock changed");fs.unlinkSync(path.join(this.#dir,"control.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
+}
+module.exports={ControlJournal};
