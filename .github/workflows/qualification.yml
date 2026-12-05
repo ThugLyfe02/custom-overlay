@@ -62,6 +62,8 @@ jobs:
         run: node intelligence/capital-qualify.js > capital.json
       - name: Canonical capital V2 qualification
         run: node intelligence/capital-v2-qualify.js > capital-v2.json
+      - name: Signed transfer corpus qualification
+        run: node intelligence/transfer-qualify.js > transfer-v2.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -85,6 +87,7 @@ jobs:
             compounding.json
             capital.json
             capital-v2.json
+            transfer-v2.json
             browser.json
             browser-desktop.png
             browser-mobile.png

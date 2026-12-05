@@ -10,7 +10,7 @@ function qualify(){
   const before=rt.execute(F.scope,{asset:p.asset,subject:"deal",traceId:"before",raw:F.input});assert.equal(before.status,"ABSTAIN");
   const metrics=rt.metrics(),anchor=registry.report();registry.close();registry=new CapitalRegistry(d,{expectedAnchor:anchor});
   const recovered=new ScientificVault(d).get(p.report),corpus=vault.get(recovered.data.corpus);assert.deepEqual(corpus.data.holdout,holdout);assert.equal(registry.lookup(p.asset).experiment.report,p.report);
-  return {mode:"synthetic-capital-v2",productionPromotion:false,asset:p.asset,report:p.report,qualification:p.qualification,eligible:p.eligible,registry:registry.report(),vaultRecovered:true,unsignedExecutionBlocked:true,metrics};
+  return {mode:"synthetic-capital-v2",productionPromotion:false,asset:p.asset,report:p.report,qualification:p.qualification,eligible:p.eligible,registry:registry.report(),vaultRecovered:true,unsignedExecutionBlocked:true,scientificEvidence:{experiment:recovered,corpus},metrics};
  }finally{registry?.close();fs.rmSync(d,{recursive:true,force:true})}
 }
 if(require.main===module){const r=qualify();console.error("CAPITAL V2: "+r.qualification.cases+" fusion cases; "+r.qualification.mismatches+" mismatches; observed net ms "+r.qualification.observedNetMs.toFixed(3)+"; measured gate "+r.eligible+"; complete corpus replay and unsigned execution denial verified");console.log(JSON.stringify(r,null,2))}

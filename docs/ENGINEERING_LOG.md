@@ -213,3 +213,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XIV initial confirmation and durable allocation
 - af90a13e8355337b4746fb43b09ab69e24f6fa6a passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47531810939 (174 tests, 21-file manifest, 1,024 matched fusion cases, zero mismatches, measured net -14.151 ms, performance gate false).
 - Added durable pre-execution dispatch-unit reservation, settlement receipt and atomic retirement on mismatch; budget and duplicate identity persist across restart; recheck scope/evidence before settlement. Independent closed fused implementation and full qualification-overhead accounting. Four additional tests including approved path with explicit deterministic policy fixture (not measured positive performance). Pending CI.
+
+## 2026-12-05 — Phase XIV-C / Resource allocation and signed transfer protocol
+- Added bounded exact allocation of measured-value batch offers with actual execution through durable reservation gate; no caller-supplied benefit override. Tests cover optimal selection, no unqualified spending and actual budget exhaustion.
+- Added signed separately adjudicated group/time-disjoint transfer corpus protocol, training-only selection, held-out loss/coverage/false-accept metrics and negative signature/leakage tests. CI archives complete synthetic signed corpora and keys, plus complete capital experiment/corpus. No representative commercial data supplied or independently administered keys. Five additional tests. Pending CI.

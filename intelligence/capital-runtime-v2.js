@@ -1,7 +1,7 @@
 "use strict";
 const {CapitalRegistry}=require("./capital-registry"),{ScientificVault}=require("./scientific-vault"),{compileFused,qualifyFusion}=require("./fusion"),N=require("./neshama");
 const {scope,scopeKey,id,integer,digest,strict}=require("./scope");
-const {performance}=require("node:perf_hooks");
+const {performance}=require("node:perf_hooks"),{allocateBatch}=require("./capital-allocator");
 class CapitalRuntime{
  #registry;#vault;#evidence;#authorize;#clock;#last=0;#budget;#metrics={released:0,abstained:0,dispatches:0};
  constructor({registry,vault,evidence,authorize,clock=()=>Date.now(),budget=100}){
@@ -57,6 +57,39 @@ class CapitalRuntime{
   if(!correct)return deny("QUARANTINED");
   this.#metrics.released++;this.#metrics.dispatches+=result.dispatches+a.dispatches;
   return {status:"SHADOW_RESULT",outputs:result.outputs,productionAuthority:false};
+ }
+ executeBatch(requested,jobs){
+  const s=this.#scope(requested,"execute"),now=this.#now();
+  if(!Array.isArray(jobs)||jobs.length>32)throw Error("invalid batch");
+  const byId=new Map(),offers=[];
+  for(const job of jobs){
+   if(!strict(job,["asset","subject","traceId","raw"])||!id(job.subject)||!id(job.traceId)||byId.has(job.traceId))throw Error("invalid batch job");
+   N.input(job.raw);byId.set(job.traceId,job);
+   const found=this.#registry.lookup(job.asset);
+   let units=1,benefitMicros=0,eligible=false;
+   if(found?.asset.status==="SHADOW_APPROVED"&&found.experiment){
+    const ex=this.#vault.get(found.asset.report);
+    if(ex.kind!=="experiment")throw Error("wrong experiment kind");
+    const b=ex.data.binding,p=ex.data.qualification.performance;
+    if(b.tenant===s.tenant&&b.actor===s.actor&&b.session===s.session&&b.permissionEpoch===s.permissionEpoch&&b.subject===job.subject){
+     const proof=this.#evidence.assess(s,{subject:job.subject,claim:"complete",asOf:now});
+     const posture=this.#registry.posture(job.asset,{now,dependencyEpoch:proof.epoch});
+     if(posture==="SHADOW_APPROVED"&&proof.status==="SUPPORTED"&&p.eligibleForPerformanceReview&&ex.data.qualification.mismatches===0&&found.experiment.netUnits>0){
+      units=compileFused(ex.data.plan).referenceDispatches+1;
+      if(integer(p.expectedReuses)&&p.expectedReuses>0&&Number.isFinite(p.conservativeNetMs)){
+       benefitMicros=Math.min(1000000,Math.max(0,Math.floor(p.conservativeNetMs*1000/p.expectedReuses)));
+       eligible=benefitMicros>0;
+      }
+     }
+    }
+   }
+   offers.push({id:job.traceId,units,benefitMicros,eligible});
+  }
+  const allocation=allocateBatch(offers,this.#budget-this.#registry.budgetStatus().spent);
+  // Every selected job traverses the full execution gate again; allocation
+  // alone is not authority. Failed selections do not bypass the budget.
+  const results=allocation.selected.map(k=>({traceId:k,result:this.execute(s,byId.get(k))}));
+  return {allocation,results,productionAuthority:false};
  }
  metrics(){return {...this.#metrics,remainingBudget:this.#budget-this.#registry.budgetStatus().spent,unsettled:this.#registry.budgetStatus().unsettled,productionAuthority:false}}
 }
