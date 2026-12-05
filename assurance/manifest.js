@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{createHash,createPrivateKey,createPublicKey,sign,verify}=require("node:crypto");
 const DOMAIN="mav-sovereign/qualification-manifest/v1\n",MAX=16*1024*1024;
-const FILES=Object.freeze(["apex.json","arena.json","browser-desktop.png","browser-mobile.png","browser.json","capital.json","capital-v2.json","canonical-desktop.png","cognition-desktop.png","compounding.json","docs/ENGINEERING_LOG.md","genesis.json","kernel-summary.md","kernel.json","phoenix-summary.md","phoenix.json","process-qualification.json","provenance.json","qualification.json","rsi.json","scheduler.json","transfer-v2.json","wal.json","wasm.json"].sort());
+const FILES=Object.freeze(["apex-desktop.png","apex.json","arena.json","browser-desktop.png","browser-mobile.png","browser.json","capital.json","capital-v2.json","canonical-desktop.png","cognition-desktop.png","compounding.json","docs/ENGINEERING_LOG.md","genesis.json","kernel-summary.md","kernel.json","phoenix-summary.md","phoenix.json","process-qualification.json","provenance.json","qualification.json","rsi.json","scheduler.json","transfer-v2.json","wal.json","wasm.json"].sort());
 const strict=(x,keys)=>x!==null&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 function identity(commit,run){if(typeof commit!=="string"||!/^[a-f0-9]{40}$/.test(commit)||typeof run!=="string"||!/^[1-9][0-9]{0,19}$/.test(run))throw Error("invalid qualification identity")}
 function readFile(root,name){

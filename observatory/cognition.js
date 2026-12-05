@@ -17,6 +17,26 @@ function renderCanonical(c,t){
  if(c?.mode!=="synthetic-capital-v2"||c.productionPromotion!==false||t?.mode!=="synthetic-transfer-qualification"||t.productionPromotion!==false)throw Error("invalid canonical evidence");
  put("canonical-cases",String(c.qualification.cases));put("canonical-mismatch",String(c.qualification.mismatches));put("canonical-vault",c.vaultRecovered?"VERIFIED":"FAILED");put("canonical-groups",String(t.transfer.baseline.groups));put("canonical-net",ms(c.qualification.observedNetMs)+" ms");put("canonical-gate",c.eligible?"REVIEW ELIGIBLE":"HOLD");put("canonical-unsigned",c.unsignedExecutionBlocked?"DENIED":"UNVERIFIED");put("canonical-budget",String(c.metrics.remainingBudget));put("canonical-rule",t.transfer.selected??"ABSTAIN");put("canonical-transfer",t.transfer.baseline.falseAccepts+" → "+(t.transfer.candidate?.falseAccepts??"—"));put("canonical-loss",t.transfer.baseline.loss+" → "+(t.transfer.candidate?.loss??"—"));put("canonical-allocation",t.allocation.selected.join(" + ")+" / "+t.allocation.spent);
 }
+function renderApex(a){
+ if(a?.mode!=="synthetic-apex-qualification"||a.productionAuthority!==false)throw Error("invalid Apex evidence");
+ put("apex-capabilities",String(a.capabilities.length));put("apex-proofs",String(a.results.length));put("apex-checks",String(a.twin.checks));put("apex-reuse",String(a.metrics.reused));
+ put("apex-commits",String(a.isolation.committed));put("apex-latency",ms(a.isolation.baseline.p99Ms)+" / "+ms(a.isolation.loaded.p99Ms)+" ms");put("apex-overlap",String(a.isolation.overlap));put("apex-recompute",a.dependentRecomputation.join(", "));put("apex-release",a.releaseVerified?"VERIFIED":"UNVERIFIED");put("apex-regression",a.science.regression.status);
+ const labels={"engineering":"HEPHAESTUS","finance":"MIDAS","design":"DAEDALUS","intelligence":"ARGUS","operations-legal":"THEMIS"},grid=$("apex-domains");grid.replaceChildren();
+ for(const [domain,name] of Object.entries(labels)){
+  const card=el("article",undefined,"concept");card.append(el("small",domain),el("strong",name));
+  for(const task of a.results.filter(x=>a.capabilities.some(c=>c.capability===x.capability&&c.domain===domain))){
+   let text=task.capability;const v=task.result;
+   if(task.job==="verify"||task.job==="mutant")text+=" · "+v.mismatches+" mismatches";
+   if(task.job==="stress")text+=" · "+v.paths+" paths";
+   if(task.job==="layout")text+=" · "+v.contrastRatio.toFixed(2)+":1 contrast";
+   if(task.job==="entities")text+=" · "+v.conflicts+" conflict";
+   if(task.job==="redline")text+=" · "+v.changes.length+" draft changes";
+   if(task.job==="workflow")text+=" · "+v.externalActions+" external actions";
+   card.append(el("p",text,"note"));
+  }
+  grid.append(card);
+ }
+}
 function render(r){
  if(r?.mode!=="synthetic-rsi"||r.productionPromotion!==false||!r.neshama||!r.hypergraph||!r.phantom)throw Error("invalid cognition evidence");
  const n=r.neshama,w=n.reports.find(x=>x.eligibleForHumanReview),g=r.hypergraph,p=r.phantom;
@@ -28,7 +48,7 @@ function render(r){
  $("confidence").replaceChildren();for(const [context,rows] of Object.entries(p.calibration)){const top=rows[0],row=el("div",undefined,"confidence-row"),a=el("div");a.append(el("strong",context+" → "+top.intent),el("span"," · "+top.samples+" held-out samples"));const meter=el("meter");meter.min=0;meter.max=1;meter.low=.85;meter.high=.95;meter.optimum=1;meter.value=top.lower95;meter.setAttribute("aria-label",context+" lower confidence bound");a.append(meter);row.append(a,el("span",(top.eligible?"PREPARE":"ABSTAIN")+" / lower 95% "+pct(top.lower95)));$("confidence").append(row)}
  const horizon=$("horizons");horizon.replaceChildren();for(const h of p.multiHorizon.calibration["deal-opened"]){const row=el("div",undefined,"confidence-row");row.append(el("strong","Step "+h.horizon+" / "+h.intent),el("span",(h.prefixQualified?"PREFIX QUALIFIED":"ABSTAIN")+" · joint lower 95% "+pct(h.lower95)));horizon.append(row)}
  layoutEvidence=r.layout;previewed=false;applyOrder(canonicalPanels);$("layout-toggle").disabled=!layoutEvidence.eligibleForPreview;put("layout-toggle","Preview qualified order");put("layout-result",layoutEvidence.baseline.logicalSteps+" → "+layoutEvidence.candidate.logicalSteps+" logical navigation steps across "+layoutEvidence.holdoutSamples+" held-out synthetic tasks. "+(layoutEvidence.eligibleForPreview?"Candidate eligible for local preview.":"Candidate rejected."));
- put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);$("cog-report").hidden=false;
+ put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);$("cog-report").hidden=false;
 }
 async function refresh(){
  const g=++generation;controller?.abort();clearTimeout(timer);const c=new AbortController();controller=c;const deadline=setTimeout(()=>c.abort(),3000);

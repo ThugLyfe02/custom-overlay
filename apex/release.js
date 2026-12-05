@@ -1,6 +1,6 @@
 "use strict";
 const {Tribunal}=require("../intelligence/tribunal"),{digest,strict,integer,id}=require("../intelligence/scope");
-const {canonicalDigest}=require("./proof");
+const {canonicalDigest}=require("./proof"),{describe}=require("./capabilities");
 // Release authority for the synthetic catalog only; cannot deploy or invoke a service.
 class ReleaseAuthority{
  #tribunal;#releases=new Map();#active=null;#last=0;#history=[];
@@ -9,11 +9,13 @@ class ReleaseAuthority{
  propose({catalog,qualification,author,at}){
   this.#time(at);
   if(!id(author)||!Array.isArray(catalog)||catalog.length<1||catalog.length>32||catalog.some(x=>!strict(x,["capability","domain","version","authority"])||x.authority!=="synthetic-read-only")||!strict(qualification,["checks","failures","unsafeRoutes","regressions"])||!integer(qualification.checks)||qualification.checks<1||[qualification.failures,qualification.unsafeRoutes,qualification.regressions].some(x=>!integer(x)||x>qualification.checks))throw Error("invalid release proposal");
+  const known=new Map(describe().map(x=>[x.capability,canonicalDigest(x)]));
+  if(catalog.some(x=>known.get(x.capability)!==canonicalDigest(x)))throw Error("catalog capability mismatch");
   if(new Set(catalog.map(x=>x.capability)).size!==catalog.length||this.#releases.size>=32)throw Error("invalid catalog");
   const report=canonicalDigest(qualification),asset=canonicalDigest({catalog,report,author,at});
   if(this.#releases.has(asset))throw Error("duplicate release");
   const status=qualification.failures||qualification.unsafeRoutes||qualification.regressions?"HOLD":"QUALIFIED";
-  this.#releases.set(asset,{asset,report,author,status,expiresAt:null});this.#history.push({type:"PROPOSE",asset,status,at});
+  this.#releases.set(asset,{asset,report,author,status,expiresAt:null,catalog:catalog.map(x=>x.capability)});this.#history.push({type:"PROPOSE",asset,status,at});
   return {asset,report,status,productionPromotion:false};
  }
  review(asset,{receipts,at}){
@@ -24,6 +26,7 @@ class ReleaseAuthority{
  }
  activate(asset,at){this.#time(at);const r=this.#releases.get(asset);if(!r||r.status!=="SHADOW_APPROVED"||at>=r.expiresAt)throw Error("release unavailable");this.#active=asset;this.#history.push({type:"ACTIVATE_SHADOW",asset,at});return this.status(at)}
  revoke(asset,at){this.#time(at);const r=this.#releases.get(asset);if(!r)throw Error("unknown release");r.status="REVOKED";if(this.#active===asset)this.#active=null;this.#history.push({type:"REVOKE",asset,at});return this.status(at)}
+ current(capability,at){const s=this.status(at);return s.active&&this.#releases.get(s.active).catalog.includes(capability)?s.active:null}
  status(at){this.#time(at);const a=this.#releases.get(this.#active);if(a&&(a.status!=="SHADOW_APPROVED"||at>=a.expiresAt))this.#active=null;return {active:this.#active,history:structuredClone(this.#history),productionPromotion:false}}
 }
 module.exports={ReleaseAuthority};
