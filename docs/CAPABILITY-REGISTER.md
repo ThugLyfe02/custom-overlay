@@ -45,3 +45,5 @@ Phase XVIII confirmation: atomic snapshot admission, persistent provider circuit
 Phase XIX: durable publication marker and signed startup recovery fence connected to mission runtime; interrupted publication remains audit-only. Prior reference path retained. Pending CI.
 
 Phase XIX-B: recovery and single-flight reports connected to the actual isolated cognition Observatory, including journal anchor inspection and burst measurements. Pending CI.
+
+Phase XIX confirmed: durable publication, exact historical anchor checks, signed recovery admission and dedicated recovery/compute Observatory passed all 244 tests in run 47583760582, with real Chrome and 32-file evidence manifest. No deleted tracked files. Distributed recovery/storage and production integration remain blocked.
