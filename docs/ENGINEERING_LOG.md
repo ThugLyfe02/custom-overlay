@@ -267,3 +267,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVI-E / Convergence Observatory
 - 6ec2d0ee0b85ede9305e1ce3ad902eafd8f960f0 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47580997608 (216 tests).
 - Connected the actual mission qualification to the isolated cognition worker and added read-only interactive dossier selection, domain findings, release recovery/revocation and research allocation view. Chrome assertions and screenshot added to manifest. Pending CI. No HTTP action endpoint or production data.
+
+## 2026-12-05 — Phase XVI-F / independent replay and retention gate
+- c7ae45606437338a0e35c0fad85376b563d187f0 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47581087387 (216 tests; durable release recovery and signed dossier qualification). GitHub compare against e122c7086f68681bdfdcd8fb6dd6b94d19ce812b confirmed five commits with zero deleted files through 56258ba631bdf89c57c69f79ffa63ae558493b5b.
+- Added CI tracked-file retention gate, separate full mission artifact replay verifier (signed inputs, outputs, release and flight chains, independent findings and downstream draft verification), tamper test and signed manifest entry. Pending CI. Bundled ephemeral keys do not establish external trust.

@@ -21,3 +21,5 @@ Status vocabulary: CONNECTED = exercised on the synthetic mission path; LAB = ex
 | Real redlines / email / calendar / CRM / webhooks | BLOCKED | Structured clause comparison and draft DAG only; real adapters need explicit authority |
 | Production Maverick integration, private data, independent keys | BLOCKED | Repo public; no proprietary data or credentials; private staging access and review required |
 This file is append/revise with Git history; retain all previous qualification suites. Each future milestone must update affected rows and explicitly distinguish executable evidence from proposed capability.
+
+Phase XVI retention: CI rejects tracked-file deletions relative to e122c7086f68681bdfdcd8fb6dd6b94d19ce812b. Independent artifact replay verifies the complete three-mission synthetic evidence chain; coverage of earlier requirements remains as listed above.

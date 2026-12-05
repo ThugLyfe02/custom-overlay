@@ -10,3 +10,6 @@ The integrated qualification now uses DurableReleaseAuthority rather than the in
 
 ## Observatory connection
 The existing opt-in cognitive worker executes the same mission qualification and returns only aggregate dossier summaries, not complete snapshots or keys. The Convergence panel displays durable flight counts, signed dossier state, dissent, repeat compute count, recovered release and post-revoke abstention. The dossier selector is interactive and read-only. Browser tests verify a contested and review-ready dossier; a screenshot joins the evidence manifest.
+
+## Independent evidence replay and retention gate
+The separate mission verifier reconstructs the signed release and flight hash chains, independently verifies provider snapshots and pod proofs, recomputes each capability result, re-derives findings and downstream draft steps, and checks content-addressed plan/dossier/receipt digests. It verifies the complete three-mission synthetic artifact without invoking the mission runtime. Tamper tests alter results, remove events and suppress findings. Public fixture keys are bundled; real independent trust requires external pins. CI also refuses deletion of any tracked path from the previously qualified Phase XV baseline. This is a file-retention check, not a proof that every future behavior is unchanged; existing regression suites remain necessary.

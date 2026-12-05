@@ -13,6 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Retain all prior tracked capabilities
+        run: |
+          git cat-file -e e122c7086f68681bdfdcd8fb6dd6b94d19ce812b^{commit}
+          test -z "$(git diff --name-only --diff-filter=D e122c7086f68681bdfdcd8fb6dd6b94d19ce812b HEAD)"
       - run: node --check engine.js && node --check app.js && node --check observatory/console.js
       - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js apex/*.test.js
       - run: node assurance/qualify.js > qualification.json
@@ -68,6 +72,8 @@ jobs:
         run: node apex/qualify.js > apex.json
       - name: Convergence mission qualification
         run: node apex/mission-qualify.js > convergence.json
+      - name: Independently replay Convergence evidence
+        run: node apex/mission-verify.js convergence.json > convergence-replay.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
@@ -94,6 +100,7 @@ jobs:
             transfer-v2.json
             apex.json
             convergence.json
+            convergence-replay.json
             browser.json
             browser-desktop.png
             browser-mobile.png
