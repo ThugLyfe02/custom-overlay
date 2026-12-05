@@ -174,3 +174,9 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## 2026-12-05 — Phase XII signed-evidence test correction
 - Run https://github.com/ThugLyfe02/custom-overlay/actions/runs/47508344584: 155/156 tests passed. The stale-epoch test accidentally reused a signature from a separate fixture with a different issuer key; verification correctly rejected it. Corrected test to sign with the second fixture's pinned issuer. No signature or scope validation weakened. Requalification pending.
+
+## 2026-12-05 — Phase XII confirmed qualification
+- Implementation head d3ddee7bf3b04ea5af6308dab2efda04ac066e82 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47508406177: 156/156 tests, zero failures and cancellations, real Chrome desktop/mobile qualification, compounding intelligence qualification and 19-file ephemeral evidence manifest.
+- Matched composition: 1,024 equivalent outputs, 2,048 local dispatches avoided, measured net latency dividend -35.720 ms after qualification overhead. Negative result preserved; no claimed end-to-end speedup or monetary/token savings. Integrated signed-source scenario, independent-review callback, contradiction/expiry abstention and transitive invalidation assertions passed.
+- Raw evidence: https://github.com/ThugLyfe02/custom-overlay/actions/runs/47508406177/artifacts/15928016134 (archive SHA-256 eba57d29ae31ceb76b74561bbbc5dfc444b464ee1241c210ec280b6eb47f7589; finite retention). Manifest uses ephemeral CI key, not independent release authority.
+- Public repository; no production data, source keys, authenticated reviewer deployment, real external retrieval, model/LoRA training, production permission authority or durable intelligence registry. The signed wrapper uses pinned Ed25519 keys and configured independence groups in synthetic fixtures; signature validity does not establish truth or real institutional independence.
