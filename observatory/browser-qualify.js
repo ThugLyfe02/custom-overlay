@@ -14,7 +14,6 @@ async function main(){
  const stopChrome=async()=>{if(child?.pid){const group=-child.pid,signal=s=>{try{process.kill(group,s)}catch(e){if(e.code!=="ESRCH")throw e}};signal("SIGTERM");await Promise.race([exit,delay(2000)]);signal("SIGKILL");if(child.exitCode===null&&child.signalCode===null)await Promise.race([exit,delay(2000)]);if(child.exitCode===null&&child.signalCode===null)throw Error("browser termination not confirmed")}if(profile)fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});child=null;profile=null};
  try{
   app=await start({port:0,backend:"thread",cognitive:true});
-  for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
   let port=null;
   // Retry startup only, never browser assertions. Each attempt owns its own profile/group.
   for(let attempt=1;attempt<=2;attempt++){
@@ -30,6 +29,9 @@ async function main(){
   ws=new WebSocket(debuggerUrl.href);await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error("CDP connection timeout")),5000);ws.addEventListener("open",()=>{clearTimeout(t);resolve()},{once:true});ws.addEventListener("error",()=>{clearTimeout(t);reject(Error("CDP connection failed"))},{once:true})});
   const c=new CDP(ws);await c.call("Runtime.enable");await c.call("Page.enable");
   await c.call("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  // Create current synthetic observations only after Chrome startup. The runtime
+  // retains its actual 10-second freshness window, independent of startup time.
+  for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
   await c.call("Page.navigate",{url:app.origin+"/observatory/"});
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"&&document.getElementById("sequence")?.textContent==="3"'),"live observation");
   assert.equal(await c.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);

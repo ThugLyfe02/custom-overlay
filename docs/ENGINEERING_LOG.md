@@ -370,3 +370,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XX-F / Context interaction correction
 - Shared HUD run 47585090172 passed 251/251 unit/integration tests but failed the new real Chrome keyboard legal-context assertion after pointer selection. No full qualification claim or screenshot artifact for that head.
 - Added capture-phase focus handling, explicit click selection, keyboard focus precedence over incidental scroll-induced pointer-enter, context-specific history shortcut denial and current-evidence clearing on standalone close. Chrome now verifies active legal focus and that pointer events do not override it. Requalification pending.
+
+## 2026-12-05 — Phase XX-G / Freshness fixture correction
+- Run 47585237600: all 251 unit/integration tests passed; browser failed the initial current-observation interpretation because startup exceeded the actual freshness window. Moved synthetic observations after browser startup, immediately before navigation; unchanged 10-second runtime freshness policy and assertions. Pending full requalification.
