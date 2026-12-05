@@ -41,8 +41,10 @@ class MissionRuntime{
   if(this.#active)throw Error("mission already active");
   const s=this.#scope(requested),plan=compile(raw),now=this.#now(),mission=canonicalDigest([scopeKey(s),plan.id]);
   if(this.#recorder.lookup(mission))return {status:"ABSTAIN",reason:"DUPLICATE_OR_INTERRUPTED_MISSION",productionAuthority:false};
-  const sources=new Map();
-  for(const node of plan.nodes.slice(0,5)){const source=this.#gateway.read(s,plan.snapshots[node.id],now);if(source.capability!==node.capability)throw Error("snapshot capability mismatch");sources.set(node.id,source)}
+  const sourceNodes=plan.nodes.slice(0,5),items=sourceNodes.map(node=>({capability:node.capability,envelope:plan.snapshots[node.id]}));
+  // Do not update provider watermarks for a mission that lacks release authority.
+  if(plan.nodes.some(n=>!this.#release.current(n.capability,now)))return {status:"ABSTAIN",reason:"RELEASE_DENIED",proof:null,receipts:[],productionAuthority:false};
+  const admitted=this.#gateway.readMany(s,items,now),sources=new Map(sourceNodes.map((node,i)=>[node.id,admitted[i]]));
   const planRef=this.#vault.put("experiment",{plan,scopeDigest:scopeKey(s)});
   this.#recorder.append({type:"START",mission,at:now,scopeDigest:scopeKey(s),plan:planRef,budget:plan.nodes.length});this.#active=true;
   const outcomes=new Map(),findings=[];
@@ -67,7 +69,7 @@ class MissionRuntime{
    const final=await this.#traffic.submit(()=>run(operation,{tasks}),{critical:true});if(final.status==="CAPACITY"){record(operation,"BLOCKED",null,"CAPACITY");findings.push({domain:"operations",reason:"CAPACITY"})}else{outcomes.set(operation.id,final);if(final.status!=="RESULT")findings.push({domain:"operations",reason:final.reason});else for(const reason of challenge(operation.id,final.result.result,plan.maxLossBps))findings.push({domain:"operations",reason})}
    // Final release requires every source and every output still current.
    let valid=true,releaseAsset=null;const at=this.#now();
-   try{this.#scope(s);for(const n of plan.nodes){const active=this.#release.current(n.capability,at);if(!active||releaseAsset!==null&&releaseAsset!==active)throw Error("release unavailable");releaseAsset=active}for(const n of plan.nodes.slice(0,5))this.#gateway.read(s,plan.snapshots[n.id],at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
+   try{this.#scope(s);for(const n of plan.nodes){const active=this.#release.current(n.capability,at);if(!active||releaseAsset!==null&&releaseAsset!==active)throw Error("release unavailable");releaseAsset=active}this.#gateway.current(s,items,at);for(const r of outcomes.values())if(r.status==="RESULT")this.#verify(s,r.node,r.input,r.result,at)}catch{valid=false}
    const status=!valid?"ABSTAIN":findings.length?"HOLD":"REVIEW_READY";
    const data={format:1,mode:"synthetic-convergence",mission,plan:planRef,status,findings:valid?findings:[{domain:"mission",reason:"FINAL_REVALIDATION_FAILED"}],receipts:valid?[...outcomes.values()].filter(x=>x.status==="RESULT").map(x=>({node:x.node.id,receipt:x.result.receipt})):[],productionAuthority:false};
    let proof=null;
@@ -94,14 +96,12 @@ class MissionRuntime{
    if(!proof||data.mission!==mission||data.plan!==flight.plan||data.status!==flight.status||data.productionAuthority!==false||data.receipts.length!==ORDER.length||flight.steps.length!==ORDER.length)return deny();
    const {nodes,...raw}=plan,compiled=compile(raw);
    if(canonicalDigest(compiled)!==canonicalDigest(plan)||plan.id!==missionId)return deny();
-   const deps=new Map(),sources=new Map();let releaseAsset=null;
+   const deps=new Map(),sourceNodes=nodes.filter(n=>n.id!=="operations"),current=this.#gateway.current(s,sourceNodes.map(n=>({capability:n.capability,envelope:plan.snapshots[n.id]})),now),sources=new Map(sourceNodes.map((n,i)=>[n.id,current[i]]));let releaseAsset=null;
    for(const node of nodes){
     const current=this.#release.current(node.capability,now);
     if(!current||releaseAsset!==null&&releaseAsset!==current)return deny();
     releaseAsset=current;for(const d of this.#matrix.dependencies(node.capability))deps.set(d.id,d);
-    if(node.id!=="operations"){
-     const source=this.#gateway.read(s,plan.snapshots[node.id],now);if(source.capability!==node.capability)return deny();sources.set(node.id,source);
-    }
+
    }
    verifyProof(proof,{publicKey:this.#key,now,capability:"mission.convergence",scopeDigest:scopeKey(s),input:plan,result:data,dependencies:[...deps.values()],releaseAsset});
    const refs=new Map(data.receipts.map(x=>[x.node,x.receipt]));

@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path");
 const {canonicalDigest}=require("./proof"),{strict,id,integer}=require("../intelligence/scope");
 const HASH=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ZERO="0".repeat(64),MAX=4*1024*1024;
 function syncDir(d){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
-function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null,signer:null,cache:new Map()}}
+function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null,signer:null,cache:new Map(),breakers:new Map()}}
 function apply(s,e){
  if(!e||typeof e.type!=="string")throw Error("invalid control event");
  switch(e.type){
@@ -25,6 +25,22 @@ function apply(s,e){
  case "GATEWAY":
   if(!strict(e,["type","policy"])||!HASH(e.policy)||s.gateway!==null)throw Error("gateway already pinned");
   s.gateway=e.policy;break;
+ case "PROVIDER_FAILURE":
+ case "PROVIDER_RESET":{
+  if(!strict(e,["type","provider"])||!id(e.provider)||s.gateway===null||!s.breakers.has(e.provider)&&s.breakers.size>=32)throw Error("invalid provider breaker event");
+  const old=s.breakers.get(e.provider)??0;
+  if(e.type==="PROVIDER_RESET"&&old===0||e.type==="PROVIDER_FAILURE"&&old>=3)throw Error("redundant breaker transition");
+  s.breakers.set(e.provider,e.type==="PROVIDER_RESET"?0:old+1);break;
+ }
+ case "SNAPSHOT_BATCH":{
+  if(!strict(e,["type","entries"])||!Array.isArray(e.entries)||e.entries.length<1||e.entries.length>8)throw Error("invalid snapshot batch");
+  const seen=new Set();
+  for(const item of e.entries){
+   if(!strict(item,["stream","version","digest"])||seen.has(item.stream))throw Error("duplicate or invalid snapshot stream");
+   seen.add(item.stream);apply(s,{type:"SNAPSHOT",...item});
+  }
+  break;
+ }
  case "SNAPSHOT":{
   if(!strict(e,["type","stream","version","digest"])||!HASH(e.stream)||!HASH(e.digest)||!integer(e.version)||e.version<1||s.gateway===null)throw Error("invalid snapshot watermark");
   const prior=s.snapshots.get(e.stream);
@@ -71,6 +87,23 @@ class ControlJournal{
  pinSigner(digest){this.#ready();if(this.#state.signer===null)this.#append({type:"SIGNER",digest});else if(this.#state.signer!==digest)throw Error("matrix signer pin mismatch")}
  cacheEntry(key){this.#ready();const e=this.#state.cache.get(key);return e?{...e}:null}
  remember(key,receipt,expiresAt){this.#append({type:"CACHE",key,receipt,expiresAt})}
+ providerFailures(provider){this.#ready();if(!id(provider))throw Error("invalid provider");return this.#state.breakers.get(provider)??0}
+ recordProviderFailure(provider){const n=this.providerFailures(provider);if(n<3)this.#append({type:"PROVIDER_FAILURE",provider});return this.providerFailures(provider)}
+ resetProvider(provider){if(this.providerFailures(provider)>0)this.#append({type:"PROVIDER_RESET",provider});return 0}
+ acceptBatch(entries){
+  this.#ready();
+  if(!Array.isArray(entries)||entries.length<1||entries.length>8)throw Error("invalid snapshot batch");
+  const fresh=[],seen=new Set();
+  for(const e of entries){
+   if(!strict(e,["stream","version","digest"])||!HASH(e.stream)||!HASH(e.digest)||!integer(e.version)||e.version<1||seen.has(e.stream))throw Error("invalid snapshot batch entry");
+   seen.add(e.stream);const old=this.#state.snapshots.get(e.stream);
+   if(old&&e.version===old.version&&e.digest===old.digest)continue;
+   if(old&&e.version<=old.version)throw Error("snapshot rollback or equivocation");
+   fresh.push({...e});
+  }
+  if(fresh.length)this.#append({type:"SNAPSHOT_BATCH",entries:fresh});
+  return fresh.length;
+ }
  snapshot(stream){this.#ready();const p=this.#state.snapshots.get(stream);return p?{...p}:null}
  snapshotCount(){this.#ready();return this.#state.snapshots.size}
  accept(stream,version,digest){
@@ -79,7 +112,7 @@ class ControlJournal{
   if(prior&&version<=prior.version)throw Error("snapshot rollback or equivocation");
   this.#append({type:"SNAPSHOT",stream,version,digest});return true;
  }
- report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,cachedReceipts:this.#state.cache.size,productionAuthority:false}}
+ report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,cachedReceipts:this.#state.cache.size,providerBreakers:Object.fromEntries(this.#state.breakers),productionAuthority:false}}
  anchor(){const {sequence,head}=this.report();return {sequence,head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"control.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("control lock changed");fs.unlinkSync(path.join(this.#dir,"control.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
 }

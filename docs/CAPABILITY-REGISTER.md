@@ -33,3 +33,5 @@ Phase XVII-C: guarded dossier recall is connected to the mission runtime, with c
 Phase XVII-D: persistent signed pod-cache index added; recovered exact input/release/dependency results can be reused after restart without resetting compute accounting. No production distributed cache or key custody.
 
 Phase XVII confirmation: 227 tests, real Chrome, retained files gate and independent restart replay passed in run 47582222532. No real staging authority.
+
+Phase XVIII: atomic batch admission and read-only current-source revalidation wired into Convergence; provider circuit failures/reset now persist under the durable control mode. Pending qualification.
