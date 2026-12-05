@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path");
 const {canonicalDigest}=require("./proof"),{strict,id,integer}=require("../intelligence/scope");
 const HASH=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ZERO="0".repeat(64),MAX=4*1024*1024;
 function syncDir(d){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
-function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null,signer:null,cache:new Map(),breakers:new Map()}}
+function initial(){return {budget:null,spent:0,dependencies:new Map(),snapshots:new Map(),gateway:null,signer:null,cache:new Map(),breakers:new Map(),publications:new Map()}}
 function apply(s,e){
  if(!e||typeof e.type!=="string")throw Error("invalid control event");
  switch(e.type){
@@ -25,6 +25,11 @@ function apply(s,e){
  case "GATEWAY":
   if(!strict(e,["type","policy"])||!HASH(e.policy)||s.gateway!==null)throw Error("gateway already pinned");
   s.gateway=e.policy;break;
+ case "PUBLICATION":{
+  const validAnchor=a=>strict(a,["sequence","head"])&&integer(a.sequence)&&a.sequence>0&&HASH(a.head);
+  if(!strict(e,["type","mission","dossier","scopeDigest","flight","release","at"])||![e.mission,e.dossier,e.scopeDigest].every(HASH)||!validAnchor(e.flight)||!validAnchor(e.release)||!integer(e.at)||s.publications.has(e.mission)||s.publications.size>=1024)throw Error("invalid or duplicate publication");
+  s.publications.set(e.mission,structuredClone(e));break;
+ }
  case "PROVIDER_FAILURE":
  case "PROVIDER_RESET":{
   if(!strict(e,["type","provider"])||!id(e.provider)||s.gateway===null||!s.breakers.has(e.provider)&&s.breakers.size>=32)throw Error("invalid provider breaker event");
@@ -87,6 +92,8 @@ class ControlJournal{
  pinSigner(digest){this.#ready();if(this.#state.signer===null)this.#append({type:"SIGNER",digest});else if(this.#state.signer!==digest)throw Error("matrix signer pin mismatch")}
  cacheEntry(key){this.#ready();const e=this.#state.cache.get(key);return e?{...e}:null}
  remember(key,receipt,expiresAt){this.#append({type:"CACHE",key,receipt,expiresAt})}
+ publication(mission){this.#ready();const p=this.#state.publications.get(mission);return p?structuredClone(p):null}
+ publish({mission,dossier,scopeDigest,flight,release,at}){this.#append({type:"PUBLICATION",mission,dossier,scopeDigest,flight,release,at})}
  providerFailures(provider){this.#ready();if(!id(provider))throw Error("invalid provider");return this.#state.breakers.get(provider)??0}
  recordProviderFailure(provider){const n=this.providerFailures(provider);if(n<3)this.#append({type:"PROVIDER_FAILURE",provider});return this.providerFailures(provider)}
  resetProvider(provider){if(this.providerFailures(provider)>0)this.#append({type:"PROVIDER_RESET",provider});return 0}
@@ -112,7 +119,7 @@ class ControlJournal{
   if(prior&&version<=prior.version)throw Error("snapshot rollback or equivocation");
   this.#append({type:"SNAPSHOT",stream,version,digest});return true;
  }
- report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,cachedReceipts:this.#state.cache.size,providerBreakers:Object.fromEntries(this.#state.breakers),productionAuthority:false}}
+ report(){this.#ready();return {sequence:this.#sequence,head:this.#head,budget:this.#state.budget,spent:this.#state.spent,dependencies:Object.fromEntries(this.#state.dependencies),snapshots:this.#state.snapshots.size,cachedReceipts:this.#state.cache.size,providerBreakers:Object.fromEntries(this.#state.breakers),publications:this.#state.publications.size,productionAuthority:false}}
  anchor(){const {sequence,head}=this.report();return {sequence,head}}
  close(){if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"control.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("control lock changed");fs.unlinkSync(path.join(this.#dir,"control.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}}
 }

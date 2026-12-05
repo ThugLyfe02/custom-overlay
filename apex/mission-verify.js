@@ -18,6 +18,7 @@ function verifyPackage(report,{pins=null}={}){
   assert.deepEqual(report.releaseAnchor,pins.releaseAnchor,"external release anchor mismatch");
   if(pins.controlAnchor)assert.deepEqual({sequence:report.controlBefore.sequence,head:report.controlBefore.head},pins.controlAnchor,"external control anchor mismatch");
   if(pins.restartFlightAnchor)assert.deepEqual(report.restartFlightAnchor,pins.restartFlightAnchor,"external restart flight anchor mismatch");
+  if(pins.restartControlAnchor)assert.deepEqual({sequence:report.restartControl.sequence,head:report.restartControl.head},pins.restartControlAnchor,"external restart control anchor mismatch");
  }
  const s=scope(report.scope),scopeDigest=scopeKey(s),keys=pins?.publicKeys??report.publicKeys,tribunal=new Tribunal({reviewers:keys.reviewers.map(k=>({id:k.id,publicKey:k.pem}))}),release=new ReleaseAuthority(tribunal);
  const releaseEvents=chain(report.releaseLog,report.releaseAnchor,tribunal.policyDigest());
@@ -29,7 +30,9 @@ function verifyPackage(report,{pins=null}={}){
  let recoveredReceipts=0,controlEvents=0;
  if(report.restartEvidence){
   chain(fullFlight,report.restartFlightAnchor);assert.equal(fullFlight.length,report.flightLog.length+8);assert.deepEqual(fullFlight.slice(0,report.flightLog.length),report.flightLog);
-  controlEvents=chain(report.controlLog,{sequence:report.controlBefore.sequence,head:report.controlBefore.head});
+  const finalControl=report.restartControl??report.controlBefore;
+  controlEvents=chain(report.controlLog,{sequence:finalControl.sequence,head:finalControl.head});
+  chain(report.controlLog.slice(0,report.controlBefore.sequence),{sequence:report.controlBefore.sequence,head:report.controlBefore.head});
   assert.equal(report.controlLog.filter(x=>x.event.type==="CHARGE").length,report.controlBefore.spent);
   assert.equal(report.controlAfter.spent,report.controlBefore.spent);
   assert.equal(report.restartReuse.newComputations,0);assert.equal(report.restartReuse.results,6);
@@ -71,10 +74,16 @@ function verifyPackage(report,{pins=null}={}){
   assert.equal(verifyProof(proof,{publicKey:keys.proof,now,capability:"mission.convergence",scopeDigest,input:plan,result:data,dependencies:[...deps.values()],releaseAsset}).verified,true);
   assert.equal(vaultDigest({format:1,mode:"synthetic-only",kind:"receipt",data:{...data,proof}}),dossier);
   const events=fullFlight.filter(row=>row.event.mission===data.mission).map(row=>row.event);assert.equal(events.length,8);assert.equal(events[0].type,"START");assert.equal(events[0].plan,data.plan);assert.equal(events[0].scopeDigest,scopeDigest);assert.equal(events.at(-1).dossier,dossier);assert.equal(events.at(-1).status,data.status);
+  if(report.restartControl){
+   const markers=report.controlLog.filter(row=>row.event.type==="PUBLICATION"&&row.event.mission===data.mission);assert.equal(markers.length,1,"one publication marker required");
+   const p=markers[0].event,finish=fullFlight.find(row=>row.event.type==="FINISH"&&row.event.mission===data.mission);
+   assert.equal(p.dossier,dossier);assert.equal(p.scopeDigest,scopeDigest);assert.deepEqual(p.flight,{sequence:finish.sequence,head:finish.hash});assert.deepEqual(p.release,report.releaseAnchor);
+   assert.ok(p.at>=finish.event.at&&p.at<proof.payload.expiresAt);
+  }
   for(const r of data.receipts)assert.ok(events.some(e=>e.type==="STEP"&&e.node===r.node&&e.receipt===r.receipt&&e.status==="RESULT"));
   dossiers++;
  }
- return {mode:"synthetic-convergence-independent-replay",dossiers:3,receipts:receipts-recoveredReceipts,snapshots:snapshots-(recoveredReceipts?5:0),flightEvents,releaseEvents,recoveredDossiers:dossiers-3,recoveredReceipts,controlEvents,verified:true,productionAuthority:false,trust:pins?"Externally supplied key and anchor pins":"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
+ return {mode:"synthetic-convergence-independent-replay",dossiers:3,receipts:receipts-recoveredReceipts,snapshots:snapshots-(recoveredReceipts?5:0),flightEvents,releaseEvents,recoveredDossiers:dossiers-3,recoveredReceipts,controlEvents,publications:report.restartControl?report.controlLog.filter(x=>x.event.type==="PUBLICATION").length:0,verified:true,productionAuthority:false,trust:pins?"Externally supplied key and anchor pins":"Bundled synthetic public keys; independently pin keys and anchors for external trust."};
 }
 if(require.main===module){const report=verifyPackage(JSON.parse(fs.readFileSync(process.argv[2]||"convergence.json","utf8")),{pins:process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3],"utf8")):null});console.error("CONVERGENCE REPLAY: "+report.dossiers+" dossiers, "+report.receipts+" receipts, "+report.snapshots+" signed snapshots, "+report.flightEvents+" flight events; "+report.recoveredReceipts+" recovered receipts; "+report.controlEvents+" control events");console.log(JSON.stringify(report,null,2))}
 module.exports={verifyPackage};

@@ -3,7 +3,7 @@ const {generateKeyPairSync}=require("node:crypto");
 const {ScientificVault}=require("../intelligence/scientific-vault"),{Tribunal,signReview}=require("../intelligence/tribunal"),{scope}=require("../intelligence/fixtures"),{scopeKey}=require("../intelligence/scope");
 const {ApexMatrix}=require("./matrix"),{ReleaseAuthority}=require("./release"),{DurableReleaseAuthority}=require("./durable-release"),{SnapshotGateway,signSnapshot}=require("./gateway"),{FlightRecorder}=require("./flight-recorder"),{MissionRuntime}=require("./mission"),{describe}=require("./capabilities"),{jobs}=require("./fixtures");
 const {ControlJournal}=require("./control-journal");
-function setup(directory,{anchor=null,keys=null,durable=false,releaseAnchor=null,controlAnchor=null}={}){
+function setup(directory,{anchor=null,keys=null,durable=false,releaseAnchor=null,controlAnchor=null,recoveryTrust=null}={}){
  const pair=keys??{proof:generateKeyPairSync("ed25519"),provider:generateKeyPairSync("ed25519"),reviewers:[generateKeyPairSync("ed25519"),generateKeyPairSync("ed25519")]};
  let now=100,actual=scope;
  const authorize=()=>actual,vault=new ScientificVault(directory),recorder=new FlightRecorder(directory,{anchor});
@@ -14,7 +14,7 @@ function setup(directory,{anchor=null,keys=null,durable=false,releaseAnchor=null
  const control=durable?new ControlJournal(directory,{anchor:controlAnchor}):null;
  const matrix=new ApexMatrix({vault,authorize,privateKey:pair.proof.privateKey,clock:()=>now,maxComputations:64,releaseAuthority:release,control});
  const gateway=new SnapshotGateway({providers:[{id:"fixture-provider",publicKey:pair.provider.publicKey,capabilities:describe().map(x=>x.capability)}],authorize,control});
- const runtime=new MissionRuntime({matrix,release,gateway,recorder,vault,publicKey:pair.proof.publicKey,privateKey:pair.proof.privateKey,authorize,clock:()=>now});
+ const runtime=new MissionRuntime({matrix,release,gateway,recorder,vault,publicKey:pair.proof.publicKey,privateKey:pair.proof.privateKey,authorize,clock:()=>now,control,recoveryTrust});
  const snapshot=(capability,input,version=1,expiresAt=1000)=>signSnapshot({format:1,mode:"synthetic-snapshot",provider:"fixture-provider",scopeDigest:scopeKey(scope),capability,version,issuedAt:1,expiresAt,input},pair.provider.privateKey);
  const task=id=>jobs().find(x=>x.id===id);
  function mission(id,{clean=false,version=1,expiresAt=1000}={}){

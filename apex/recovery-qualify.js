@@ -17,15 +17,19 @@ async function qualify(){
   // operator-owned temporary directory. Never steal real runtime locks.
   for(const name of ["flight.lock","release.lock","control.lock"])assert.ok(fs.existsSync(path.join(d,name)));
   for(const name of ["flight.lock","release.lock","control.lock"])fs.unlinkSync(path.join(d,name));
-  x=setup(d,{anchor:crashed.anchor,releaseAnchor:crashed.releaseAnchor,controlAnchor:crashed.controlAnchor,keys,durable:true});
+  const floors=Object.fromEntries(Object.entries(p.anchors).map(([k,v])=>[k,v.sequence]));
+  x=setup(d,{anchor:crashed.anchor,releaseAnchor:crashed.releaseAnchor,controlAnchor:crashed.controlAnchor,keys,durable:true,recoveryTrust:{stream:policy.stream,publicKey:policy.publicKey,maxAgeMs:0,minSequences:floors}});
   assert.throws(()=>matchRecovery(components(x),p),/coordinated recovery mismatch/);
   assert.equal(x.control.spent(),spent+1);assert.equal(x.recorder.interrupted().length,1);assert.equal(x.recorder.lookup(crashed.mission).status,"RUNNING");
-  const beforeRetry=x.control.anchor(),retry=await x.runtime.execute(scope,x.mission("interrupted",{clean:true}));assert.equal(retry.reason,"DUPLICATE_OR_INTERRUPTED_MISSION");assert.deepEqual(x.control.anchor(),beforeRetry);
-  assert.equal(x.runtime.recall(scope,"settled").status,"CURRENT_DOSSIER");
+  const beforeRetry=x.control.anchor();assert.equal((await x.runtime.execute(scope,x.mission("interrupted",{clean:true}))).reason,"RECOVERY_NOT_ADMITTED");assert.equal(x.runtime.recall(scope,"settled").status,"ABSTAIN");
+  assert.throws(()=>x.runtime.admitRecovery(before),/coordinated recovery mismatch/);assert.equal(x.runtime.metrics().recoveryAdmitted,false);
   assert.throws(()=>sealRecovery(components(x),{stream:policy.stream,issuedAt:100,privateKey:signer.privateKey}),/explicit reconciliation/);
   const after=sealRecovery(components(x),{stream:policy.stream,issuedAt:100,privateKey:signer.privateKey,acknowledgeInterrupted:true}),verified=verifySeal(after,{...policy,minSequences:Object.fromEntries(Object.entries(p.anchors).map(([k,v])=>[k,v.sequence]))});
   assert.equal(matchRecovery(components(x),verified).interrupted,1);
-  return {mode:"synthetic-coordinated-recovery",signal:child.signal,settledDossier:result.dossier,before,after,publicKey:signer.publicKey.export({type:"spki",format:"pem"}),interrupted:verified.interrupted.length,spentBefore:spent,spentAfter:x.control.spent(),oldSealDenied:true,duplicateDenied:true,settledRecallVerified:true,productionAuthority:false,notes:"Actual fixture process termination between admission and completion; exact externally received tips and explicit fixture lock cleanup. No atomic cross-journal transaction, power-loss proof or automatic recovery authority."};
+  assert.equal(x.runtime.admitRecovery(after).status,"RECOVERY_ADMITTED");
+  assert.equal((await x.runtime.execute(scope,x.mission("interrupted",{clean:true}))).reason,"DUPLICATE_OR_INTERRUPTED_MISSION");assert.deepEqual(x.control.anchor(),beforeRetry);
+  assert.equal(x.runtime.recall(scope,"settled").status,"CURRENT_DOSSIER");
+  return {mode:"synthetic-coordinated-recovery",signal:child.signal,settledDossier:result.dossier,before,after,publicKey:signer.publicKey.export({type:"spki",format:"pem"}),interrupted:verified.interrupted.length,spentBefore:spent,spentAfter:x.control.spent(),oldSealDenied:true,recoveryGateVerified:true,duplicateDenied:true,settledRecallVerified:true,productionAuthority:false,notes:"Actual fixture process termination between admission and completion; exact externally received tips and explicit fixture lock cleanup. No atomic cross-journal transaction, power-loss proof or automatic recovery authority."};
  }finally{x?.close();fs.rmSync(d,{recursive:true,force:true})}
 }
 if(require.main===module)qualify().then(r=>{console.error("RECOVERY: "+r.signal+"; "+r.interrupted+" interrupted mission retained; "+r.spentBefore+" -> "+r.spentAfter+" charged computations; mixed checkpoint and duplicate denied; settled recall verified");console.log(JSON.stringify(r,null,2))}).catch(e=>{console.error(e);process.exitCode=1});

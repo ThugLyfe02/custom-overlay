@@ -41,3 +41,5 @@ Phase XVIII-B: coordinated signed recovery seal covers flight/release/control ti
 Phase XVIII-C: exact scoped concurrent cold-request coalescing connected to Apex; release approval expiry caps pod proof TTL. Pending qualification.
 
 Phase XVIII confirmation: atomic snapshot admission, persistent provider circuit state, coordinated recovery seal, real process-death fixture, exact-key concurrent reuse, and asynchronous request identity hardening passed 239 tests in run 47583127182. No tracked files removed. No production integration or distributed transaction claim.
+
+Phase XIX: durable publication marker and signed startup recovery fence connected to mission runtime; interrupted publication remains audit-only. Prior reference path retained. Pending CI.
