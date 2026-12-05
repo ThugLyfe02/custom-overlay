@@ -10,13 +10,21 @@ class CDP{
 }
 async function main(){
  const binary=process.env.CHROME_BIN;if(!binary)throw Error("CHROME_BIN must point to the installed CI Chromium/Chrome");
- const profile=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-browser-"));let app,child,ws,exit;
+ let profile,app,child,ws,exit,chromeLog="";
+ const stopChrome=async()=>{if(child?.pid){const group=-child.pid,signal=s=>{try{process.kill(group,s)}catch(e){if(e.code!=="ESRCH")throw e}};signal("SIGTERM");await Promise.race([exit,delay(2000)]);signal("SIGKILL");if(child.exitCode===null&&child.signalCode===null)await Promise.race([exit,delay(2000)]);if(child.exitCode===null&&child.signalCode===null)throw Error("browser termination not confirmed")}if(profile)fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});child=null;profile=null};
  try{
   app=await start({port:0,backend:"thread",cognitive:true});
   for(let i=1;i<=3;i++){const r=await app.runtime.observe({type:"observe",service:"MAPS",sourceVersion:i,observedAt:Date.now(),status:i===1?"degraded":"available",evidence:"synthetic:browser-"+i});assert.equal(r.status,"COMMITTED");await app.runtime.drain()}
-  child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore",detached:true});
-  exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
-  const port=await until(()=>{if(child.exitCode!==null)throw Error("Chrome exited");const lines=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");return /^[0-9]+$/.test(lines[0])?Number(lines[0]):null},"Chrome debugging port");
+  let port=null;
+  // Retry startup only, never browser assertions. Each attempt owns its own profile/group.
+  for(let attempt=1;attempt<=2;attempt++){
+   profile=fs.mkdtempSync(path.join(os.tmpdir(),"aegis-browser-"));chromeLog="";
+   child=spawn(binary,["--headless=new","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-extensions","--no-first-run","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"],detached:true});
+   child.stderr.on("data",b=>{chromeLog=(chromeLog+b.toString()).slice(-8192)});
+   exit=new Promise(resolve=>{child.once("exit",resolve);child.once("error",resolve)});
+   try{port=await until(()=>{if(child.exitCode!==null||child.signalCode!==null)throw Error("Chrome exited");const lines=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");return /^[0-9]+$/.test(lines[0])?Number(lines[0]):null},"Chrome debugging port",20000);break}
+   catch(e){console.error("Chrome startup attempt "+attempt+" failed: "+e.message+"\n"+chromeLog);await stopChrome();if(attempt===2)throw e}
+  }
   const target=await until(async()=>{const r=await boundedFetch("http://127.0.0.1:"+port+"/json/list");return (await r.json()).find(t=>t.type==="page"&&t.webSocketDebuggerUrl)},"Chrome page");
   const debuggerUrl=new URL(target.webSocketDebuggerUrl);assert.equal(debuggerUrl.protocol,"ws:");assert.equal(debuggerUrl.hostname,"127.0.0.1");assert.equal(Number(debuggerUrl.port),port);
   ws=new WebSocket(debuggerUrl.href);await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error("CDP connection timeout")),5000);ws.addEventListener("open",()=>{clearTimeout(t);resolve()},{once:true});ws.addEventListener("error",()=>{clearTimeout(t);reject(Error("CDP connection failed"))},{once:true})});
@@ -65,19 +73,7 @@ async function main(){
   console.log(JSON.stringify(report,null,2));
  }finally{
   ws?.close();
-  try{if(app)await app.close()}finally{
-   if(child?.pid){
-    // Dedicated process group contains only the disposable trusted browser fixture.
-    const group=-child.pid;
-    const signal=s=>{try{process.kill(group,s)}catch(e){if(e.code!=="ESRCH")throw e}};
-    signal("SIGTERM");
-    await Promise.race([exit,delay(2000)]);
-    signal("SIGKILL");
-    if(child.exitCode===null&&child.signalCode===null)await Promise.race([exit,delay(2000)]);
-    if(child.exitCode===null&&child.signalCode===null)throw Error("browser termination not confirmed");
-   }
-   fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
-  }
+  try{if(app)await app.close()}finally{await stopChrome()}
  }
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

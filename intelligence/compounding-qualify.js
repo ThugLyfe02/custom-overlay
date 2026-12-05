@@ -1,4 +1,5 @@
 "use strict";
+const {generateKeyPairSync}=require("node:crypto"),{SignedEvidence,signEvidence}=require("./signed-evidence"),{CognitiveRuntime}=require("./cognitive-runtime");
 const assert=require("node:assert/strict"),{performance}=require("node:perf_hooks"),{EvidenceStore}=require("./evidence"),S=require("./synapse"),N=require("./neshama"),F=require("./fixtures"),{SkillLifecycle,Dividend,CounterfactualMemory}=require("./lifecycle"),{digest}=require("./scope");
 function qualify(){
  const A=F.scope,store=new EvidenceStore({sources:["source-a","source-b","source-c"],authorize:()=>A});
@@ -22,6 +23,18 @@ function qualify(){
  }
  const measured=dividend.report();assert.equal(measured.equivalent,1024);assert.equal(measured.dispatchesAvoided,2048);
  const train=N.fixtures(101,128),trainingSet=new Set(train.map(digest)),holdout=N.fixtures(202,256).filter(x=>!trainingSet.has(digest(x))),bad=N.qualify({training:train,holdout,variant:"omit-visibility"});
+ const keyA=generateKeyPairSync("ed25519"),keyB=generateKeyPairSync("ed25519"),keyC=generateKeyPairSync("ed25519");let clock=20;
+ const signedStore=new SignedEvidence({issuers:[{source:"source-a",group:"a",publicKey:keyA.publicKey},{source:"source-b",group:"b",publicKey:keyB.publicKey},{source:"source-c",group:"c",publicKey:keyC.publicKey}],authorize:()=>A,clock:()=>clock});
+ const accept=(r,k)=>signedStore.ingest(A,signEvidence(A,r,{issuedAt:clock,privateKey:k.privateKey}));
+ accept(raw("signed-a","source-a"),keyA);accept(raw("signed-b","source-b"),keyB);
+ const runtime=new CognitiveRuntime({evidence:signedStore,authorize:()=>A,review:r=>r.reviewer==="synthetic-independent"&&r.decision==="SHADOW_ONLY",clock:()=>clock});
+ const proposed=runtime.propose(A,{subject:"deal",plan,training:train,holdout,ttlMs:50});
+ assert.equal(runtime.approve(A,{version:proposed.version,reportDigest:proposed.report.reportDigest,reviewer:"synthetic-independent"}).status,"SHADOW_APPROVED");
+ const run=(traceId)=>runtime.execute(A,{version:proposed.version,subject:"deal",traceId,raw:F.input});
+ assert.equal(run("before-conflict").status,"SHADOW_RESULT");
+ clock=30;accept(raw("signed-conflict","source-c",{value:false,knownAt:30,observedAt:30}),keyC);
+ assert.equal(run("after-conflict").route,"HUMAN_REVIEW");clock=31;signedStore.revoke(A,"signed-conflict",31);assert.equal(run("after-revocation").status,"ABSTAIN");
+ const integrated=runtime.report();
  assert.ok(bad.mismatches>0);memory.record({version:bad.skillVersion,reportDigest:digest(bad),reason:"MISMATCH",counterexampleDigests:bad.examples.map(x=>x.inputDigest)});
  store.ingest(A,raw("contradiction","source-c",{knownAt:30,observedAt:30,value:false}));
  const conflict=store.assess(A,{subject:"deal",claim:"complete",asOf:30}),questions=store.questions(A,{subject:"deal",asOf:30});
@@ -30,7 +43,7 @@ function qualify(){
  const blocked=S.route({scopeValid:true,dependencyStatus:conflict.status,skillStatus:expired,task:"readiness"});assert.equal(blocked.route,"HUMAN_REVIEW");
  store.revoke(A,"origin",40);assert.equal(store.inspect(A,derived,20),null);
  life.retire(composition.version,{at:40,reason:"REVOKED"});
- return {format:1,mode:"synthetic-compounding",productionAuthority:false,composition,dividend:measured,epistemic:{supported:supported.status,conflict:conflict.status,questions,descendantInvalidated:true},routing:{before:firstRoute,after:blocked},lifecycle:{expired,terminal:life.status(composition.version,{now:40,dependencyEpoch:store.epoch(A)}),history:life.history()},counterfactuals:memory.export(),notes:"Deterministic local skill composition; synthetic source labels not independent real-world sources; no external execution, model training or release."};
+ return {format:1,mode:"synthetic-compounding",productionAuthority:false,composition,dividend:measured,epistemic:{supported:supported.status,conflict:conflict.status,questions,descendantInvalidated:true},routing:{before:firstRoute,after:blocked},lifecycle:{expired,terminal:life.status(composition.version,{now:40,dependencyEpoch:store.epoch(A)}),history:life.history()},counterfactuals:memory.export(),integrated,notes:"Deterministic local skill composition; synthetic source labels not independent real-world sources; no external execution, model training or release."};
 }
 if(require.main===module){const r=qualify();console.error("COMPOUNDING: "+r.dividend.equivalent+" equivalent matched compositions; "+r.dividend.dispatchesAvoided+" local dispatches avoided; net measured ms "+r.dividend.netLatencyDeltaMs.toFixed(3)+"; contradiction and transitive invalidation verified");console.log(JSON.stringify(r,null,2))}
 module.exports={qualify};

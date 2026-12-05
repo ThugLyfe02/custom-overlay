@@ -13,10 +13,11 @@ function record(raw){
  return {id:raw.id,revision:raw.revision,source:raw.source,domain:raw.domain,subject:raw.subject,claim:raw.claim,value:raw.value,knownAt:raw.knownAt,observedAt:raw.observedAt,expiresAt:raw.expiresAt,dependencies:deps};
 }
 class EvidenceStore{
- #scopes=new Map();#sources;#authorize;#maxScopes;#maxRecords;
- constructor({sources,authorize,maxScopes=32,maxRecords=2048}){
+ #scopes=new Map();#sources;#groups;#authorize;#maxScopes;#maxRecords;
+ constructor({sources,authorize,sourceGroups=null,maxScopes=32,maxRecords=2048}){
   if(!Array.isArray(sources)||!sources.length||sources.length>64||sources.some(s=>!id(s))||new Set(sources).size!==sources.length||typeof authorize!=="function"||!integer(maxScopes)||maxScopes<1||maxScopes>64||!integer(maxRecords)||maxRecords<1||maxRecords>4096)throw Error("invalid evidence boundary");
-  this.#sources=new Set(sources);this.#authorize=authorize;this.#maxScopes=maxScopes;this.#maxRecords=maxRecords;
+  if(sourceGroups!==null&&(!strict(sourceGroups,sources)||sources.some(x=>!id(sourceGroups[x]))))throw Error("invalid source independence groups");
+  this.#groups=new Map(sources.map(x=>[x,sourceGroups===null?x:sourceGroups[x]]));this.#sources=new Set(sources);this.#authorize=authorize;this.#maxScopes=maxScopes;this.#maxRecords=maxRecords;
  }
  #context(requested,action){
   const s=readContext(requested);let actual;
@@ -25,7 +26,7 @@ class EvidenceStore{
   return actual;
  }
  #partition(s,create=false){
-  const k=s.tenant+":"+s.actor;let p=this.#scopes.get(k);
+  const k=s.tenant+":"+s.actor+":"+s.permissionEpoch;let p=this.#scopes.get(k);
   if(!p&&create){if(this.#scopes.size>=this.#maxScopes)throw Error("evidence partition capacity");p={epoch:0,knownAt:0,count:0,records:new Map(),revoked:new Set()};this.#scopes.set(k,p)}
   return p;
  }
@@ -83,7 +84,7 @@ class EvidenceStore{
   const rootSources=r=>{
    if(rootMemo.has(r.id))return rootMemo.get(r.id);
    const result=new Set();
-   if(!r.dependencies.length)result.add(r.source);
+   if(!r.dependencies.length)result.add(this.#groups.get(r.source));
    else for(const d of r.dependencies){const parent=this.#current(p,d,asOf,new Set(),currentMemo);if(parent)for(const src of rootSources(parent))result.add(src)}
    rootMemo.set(r.id,result);return result;
   };
@@ -110,4 +111,4 @@ class EvidenceStore{
  }
  epoch(requested){const s=this.#context(requested,"read");return this.#partition(s)?.epoch??0}
 }
-module.exports={EvidenceStore};
+module.exports={EvidenceStore,canonicalEvidence:record};
