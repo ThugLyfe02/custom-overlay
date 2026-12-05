@@ -4,9 +4,9 @@ const {id,integer,strict,digest}=require("./scope"),{hash,Tribunal}=require("./t
 const GENESIS="0".repeat(64),MAX_BYTES=16*1024*1024;
 function syncDir(dir){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
 function writeAll(fd,data){let n=0;while(n<data.length){const w=fs.writeSync(fd,data,n,data.length-n);if(w<=0)throw Error("short registry write");n+=w}}
-function initial(){return {assets:new Map(),experiments:new Map(),lastAt:0}}
+function initial(){return {assets:new Map(),experiments:new Map(),reservations:new Map(),budget:null,spent:0,lastAt:0}}
 function event(raw){
- if(!raw||!integer(raw.at)||!hash(raw.asset)||!["REGISTER","QUALIFY","REVIEW","EXPIRE","RETIRE"].includes(raw.type))throw Error("invalid capital event");
+ if(!raw||!integer(raw.at)||!hash(raw.asset)||!["REGISTER","QUALIFY","REVIEW","EXPIRE","RETIRE","RESERVE","SETTLE"].includes(raw.type))throw Error("invalid capital event");
  const common={type:raw.type,asset:raw.asset,at:raw.at};
  switch(raw.type){
  case"REGISTER":
@@ -18,6 +18,12 @@ function event(raw){
  case"REVIEW":
   if(!strict(raw,["type","asset","at","report","reviewDigest","status","expiresAt","policyDigest","receipts"])||!hash(raw.report)||!hash(raw.reviewDigest)||!hash(raw.policyDigest)||!Array.isArray(raw.receipts)||raw.receipts.length>16||!["SHADOW_APPROVED","REJECTED"].includes(raw.status)||!integer(raw.expiresAt)||raw.expiresAt<=raw.at)throw Error("invalid review receipt");
   return {...common,report:raw.report,reviewDigest:raw.reviewDigest,status:raw.status,expiresAt:raw.expiresAt,policyDigest:raw.policyDigest,receipts:structuredClone(raw.receipts)};
+ case"RESERVE":
+  if(!strict(raw,["type","asset","at","trace","units","budget","dependencyEpoch"])||!hash(raw.trace)||!integer(raw.units)||raw.units<1||!integer(raw.budget)||raw.budget<1||raw.budget>10000||!integer(raw.dependencyEpoch))throw Error("invalid reservation");
+  return {...common,trace:raw.trace,units:raw.units,budget:raw.budget,dependencyEpoch:raw.dependencyEpoch};
+ case"SETTLE":
+  if(!strict(raw,["type","asset","at","trace","receipt","correct"])||!hash(raw.trace)||!hash(raw.receipt)||typeof raw.correct!=="boolean")throw Error("invalid settlement");
+  return {...common,trace:raw.trace,receipt:raw.receipt,correct:raw.correct};
  default:
   if(!strict(raw,["type","asset","at","reason"])||!["TTL","DEPENDENCY","UNSAFE","REPLACED","NO_BENEFIT"].includes(raw.reason))throw Error("invalid terminal event");
   return {...common,reason:raw.reason};
@@ -26,7 +32,19 @@ function event(raw){
 function reduce(state,e){
  if(e.at<state.lastAt)throw Error("registry time regressed");
  const old=state.assets.get(e.asset),assets=new Map(state.assets),experiments=new Map(state.experiments);
- if(e.type==="REGISTER"){
+ const reservations=new Map(state.reservations);let budget=state.budget,spent=state.spent;
+ if(e.type==="RESERVE"){
+  if(!old||old.status!=="SHADOW_APPROVED"||old.dependencyEpoch!==e.dependencyEpoch||e.at>=old.expiresAt||e.at>=old.reviewExpiresAt)throw Error("reservation authority invalid");
+  if(reservations.has(e.trace))throw Error("duplicate reservation");
+  if(budget!==null&&budget!==e.budget)throw Error("budget policy changed");
+  if(spent+e.units>e.budget)throw Error("budget exhausted");
+  budget=e.budget;spent+=e.units;reservations.set(e.trace,{...e,status:"RESERVED"});
+ }else if(e.type==="SETTLE"){
+  const r=reservations.get(e.trace);if(!r||r.asset!==e.asset||r.status!=="RESERVED")throw Error("reservation unavailable");
+  if(e.correct&&(!old||old.status!=="SHADOW_APPROVED"||e.at>=old.expiresAt||e.at>=old.reviewExpiresAt))throw Error("settlement authority invalid");
+  reservations.set(e.trace,{...r,status:e.correct?"SETTLED":"REJECTED",receipt:e.receipt,settledAt:e.at});
+  if(!e.correct&&old&&old.status==="SHADOW_APPROVED")assets.set(e.asset,{...old,status:"RETIRED",reason:"UNSAFE"});
+ }else if(e.type==="REGISTER"){
   if(old||assets.size>=256)throw Error("duplicate asset or capacity");
   assets.set(e.asset,{...e,status:"PROPOSED",report:null,reviewExpiresAt:null});
  }else{
@@ -39,7 +57,7 @@ function reduce(state,e){
    assets.set(e.asset,{...old,status:e.status,reviewExpiresAt:e.expiresAt,reviewDigest:e.reviewDigest});
   }else assets.set(e.asset,{...old,status:e.type==="EXPIRE"?"EXPIRED":"RETIRED",reason:e.reason});
  }
- return {assets,experiments,lastAt:e.at};
+ return {assets,experiments,reservations,budget,spent,lastAt:e.at};
 }
 class CapitalRegistry{
  #fd=null;#lock=null;#dir;#state=initial();#head=GENESIS;#seq=0;#bytes=0;#poisoned=false;#max;#tribunal;
@@ -98,8 +116,15 @@ class CapitalRegistry{
   return a.status;
  }
  retire(asset,at,reason){return this.#append({type:"RETIRE",asset,at,reason})}
+ budgetStatus(){this.#ready();return {budget:this.#state.budget,spent:this.#state.spent,unsettled:[...this.#state.reservations.values()].filter(r=>r.status==="RESERVED").length}}
+ reserve(raw){this.#ready();if(this.#state.reservations.has(raw.trace))return {status:"DUPLICATE"};
+  if(this.#state.budget!==null&&this.#state.budget!==raw.budget)throw Error("budget policy changed");
+  if(this.#state.spent+raw.units>raw.budget)return {status:"BUDGET_EXHAUSTED"};
+  const record=this.#append({...raw,type:"RESERVE"});return {status:"RESERVED",record};
+ }
+ settle(raw){return this.#append({...raw,type:"SETTLE"})}
  lookup(asset){this.#ready();const a=this.#state.assets.get(asset);if(!a)return null;return {asset:structuredClone(a),experiment:a.report?structuredClone(this.#state.experiments.get(a.report)):null}}
- report(){this.#ready();return {sequence:this.#seq,head:this.#head,assets:structuredClone([...this.#state.assets.values()]),experiments:structuredClone([...this.#state.experiments.values()]),productionPromotion:false}}
+ report(){this.#ready();return {sequence:this.#seq,head:this.#head,assets:structuredClone([...this.#state.assets.values()]),experiments:structuredClone([...this.#state.experiments.values()]),reservations:structuredClone([...this.#state.reservations.values()]),budget:this.budgetStatus(),productionPromotion:false}}
  close(){
   if(this.#fd!==null){fs.closeSync(this.#fd);this.#fd=null}
   if(this.#lock!==null){const fd=this.#lock;this.#lock=null;try{const a=fs.fstatSync(fd),b=fs.lstatSync(path.join(this.#dir,"capital.lock"));if(a.ino!==b.ino||a.dev!==b.dev)throw Error("registry lock identity changed");fs.unlinkSync(path.join(this.#dir,"capital.lock"));syncDir(this.#dir)}finally{fs.closeSync(fd)}}

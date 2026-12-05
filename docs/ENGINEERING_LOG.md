@@ -209,3 +209,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 - Prior head 875ff36a99e32c66664cd960d643b88551d2dd07 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47509417160.
 - Added content-addressed fsync scientific vault for complete synthetic corpus, experiment and receipt objects, closed fused compiler, actual paired timing gate, registry lookup and integrated durable capital execution boundary with scoped evidence/approval checks and bounded local spending.
 - Four tests plus 1,024-case benchmark and vault reopen; report included in CI manifest. Pending CI. No production authority; local budget is not durable yet; no representative commercial corpus or external storage.
+
+## 2026-12-05 — Phase XIV initial confirmation and durable allocation
+- af90a13e8355337b4746fb43b09ab69e24f6fa6a passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47531810939 (174 tests, 21-file manifest, 1,024 matched fusion cases, zero mismatches, measured net -14.151 ms, performance gate false).
+- Added durable pre-execution dispatch-unit reservation, settlement receipt and atomic retirement on mismatch; budget and duplicate identity persist across restart; recheck scope/evidence before settlement. Independent closed fused implementation and full qualification-overhead accounting. Four additional tests including approved path with explicit deterministic policy fixture (not measured positive performance). Pending CI.
