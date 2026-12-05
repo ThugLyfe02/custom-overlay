@@ -14,3 +14,15 @@ test("proof validity cannot outlive the signed active release approval",async t=
  const x=setup(t,{release}),r=await x.m.execute(scope,job);assert.equal(r.proof.payload.expiresAt,110);assert.throws(()=>verifyProof(r.proof,{publicKey:x.keys.publicKey,now:110,capability:job.capability,scopeDigest:scopeKey(scope),input:job.input,result:r.result,dependencies:x.m.dependencies(job.capability),releaseAsset:p.asset}),/freshness/);
  x.time(110);assert.equal((await x.m.execute(scope,job)).reason,"RELEASE_DENIED");
 });
+
+test("mutable caller scope cannot launder old authorization into a new epoch",async t=>{
+ const x=setup(t),requested={...scope},pending=x.m.execute(requested,job);
+ const next={...scope,permissionEpoch:scope.permissionEpoch+1};x.scope(next);Object.assign(requested,next);
+ const r=await pending;assert.equal(r.reason,"SCOPE_CHANGED");assert.equal(x.m.metrics().cached,0);assert.equal(x.control.spent(),1);
+});
+test("caller mutation during subprocess cannot change committed job identity or result",async t=>{
+ const x=setup(t),request=structuredClone(job),pending=x.m.execute(scope,request);
+ request.id="changed";request.capability="finance.stress";request.input.width=999;
+ const r=await pending;assert.equal(r.status,"SHADOW_RESULT");assert.equal(r.job,job.id);assert.equal(r.result.capability,job.capability);
+ assert.equal(verifyProof(r.proof,{publicKey:x.keys.publicKey,now:100,capability:job.capability,scopeDigest:scopeKey(scope),input:job.input,result:r.result,dependencies:x.m.dependencies(job.capability)}).verified,true);
+});

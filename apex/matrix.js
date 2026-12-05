@@ -35,11 +35,14 @@ class ApexMatrix{
   if(this.#closed)throw Error("matrix closed");
   const s=this.#scope(requested),now=this.#now();
   if(!strict(job,["id","capability","input"])||!id(job.id)||!Object.hasOwn(POLICY,job.capability))throw Error("invalid job");
+  // Capture caller-owned request identity before any await. Authorization is
+  // rechecked against this original normalized scope, never a mutable caller object.
+  if(encode(job.input).length>65536)throw Error("matrix input budget");
+  job=structuredClone(job);
   const deny=reason=>{this.#metrics.denied++;return {status:"ABSTAIN",reason,job:job.id,productionAuthority:false}};
   const eligibility=this.#release?.eligibility(job.capability,now)??null,releaseAsset=eligibility?.asset??null;
   if(this.#release&&!releaseAsset)return deny("RELEASE_DENIED");
   if(this.#inFlight>=3)return deny("CONCURRENCY");
-  if(encode(job.input).length>65536)throw Error("matrix input budget");
   const input=structuredClone(job.input),dependencies=this.dependencies(job.capability),scopeDigest=scopeKey(s);
   const cacheKey=canonicalDigest({scopeDigest,capability:job.capability,input,dependencies,releaseAsset});
   for(const [k,e] of this.#cache)if(e.expiresAt<=now)this.#cache.delete(k);
@@ -78,7 +81,7 @@ class ApexMatrix{
     entry={...pod,dependencies,expiresAt:Math.min(finished+this.#ttl,eligibility?.expiresAt??Number.MAX_SAFE_INTEGER)};
    }
    const finished=this.#now();
-   try{this.#scope(requested)}catch{return deny("SCOPE_CHANGED")}
+   try{this.#scope(s)}catch{return deny("SCOPE_CHANGED")}
    const currentRelease=this.#release?.eligibility(job.capability,finished)??null;
    if(this.#release&&currentRelease?.asset!==releaseAsset)return deny("RELEASE_CHANGED");
    if(currentRelease&&entry.expiresAt>currentRelease.expiresAt)return deny("RELEASE_EXPIRY_MISMATCH");
@@ -86,6 +89,11 @@ class ApexMatrix{
    const payload={format:1,mode:"synthetic-apex-proof",capability:job.capability,scopeDigest,inputDigest:canonicalDigest(input),outputDigest:canonicalDigest(entry.result),releaseAsset,dependencies,issuedAt:finished,expiresAt:entry.expiresAt,productionAuthority:false};
    const proof=signProof(payload,this.#key),receipt=this.#vault.put("receipt",{job:job.id,input,result:entry.result,proof,resources:entry.resources,reused});
    if(this.#control&&!reused)this.#control.remember(cacheKey,receipt,entry.expiresAt);
+   // A slow durable write must not extend authorization or proof lifetime.
+   const releasedAt=this.#now();
+   try{this.#scope(s)}catch{return deny("SCOPE_CHANGED")}
+   if(this.#release&&this.#release.current(job.capability,releasedAt)!==releaseAsset)return deny("RELEASE_CHANGED");
+   if(entry.expiresAt<=releasedAt||canonicalDigest(this.dependencies(job.capability))!==canonicalDigest(dependencies))return deny("DEPENDENCY_CHANGED");
    // Persistence and proof issuance precede release. Cache is scoped and bounded.
    if(this.#cache.size<128)this.#cache.set(cacheKey,entry);
    if(reused)this.#metrics.reused++;

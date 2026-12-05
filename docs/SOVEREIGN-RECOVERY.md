@@ -6,3 +6,5 @@ A separate Ed25519 recovery key signs the exact three journal tips, stream ident
 
 ## Single-flight intelligence
 Concurrent identical cold requests share the same exact scoped cache identity and one charged pod dispatch. Only the elected leader publishes after signature and durable receipt/index persistence. Followers recheck scope, current dependency versions and release; leader failure releases waiting requests with abstention. Distinct inputs or identities never join. A result proof cannot outlive the signed release approval. The ten-burst qualification submits 30 actual concurrent requests under a ten-computation budget and checks each receipt. This is bounded process-local coalescing, not distributed lock coordination or a production latency guarantee.
+
+The matrix copies the complete job before asynchronous dispatch and revalidates the original normalized scope, not the caller's mutable object. A final post-persistence authorization, dependency and expiry check prevents a slow synchronized write from making an expired output releasable. The underlying historical receipt may remain stored, but does not grant operational access.

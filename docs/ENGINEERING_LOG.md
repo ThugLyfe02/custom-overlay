@@ -318,3 +318,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XVIII-C / Single-flight intelligence and proof expiry
 - Atomic admission and durable provider breaker implementation 3f57ca264158c58a5d7548d833de3a5c04d182a6 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47582760647 (231 tests).
 - Added exact-key single-flight coalescing: one durable cold charge and subprocess for concurrent identical scoped/versioned/release-bound requests. Followers wait for durable leader publication, then independently revalidate and sign their own receipt. Failed leader never retries on behalf of followers. Bound proof expiry to the active release approval expiry. Five tests and actual ten-burst 30-request qualification, single-flight.json in manifest. Pending CI. No latency or financial savings claimed.
+
+## 2026-12-05 — Phase XVIII-D / Asynchronous identity and release hardening
+- Coordinated recovery commit 6ebfce41f32c2ecbec048082a5b34354f1b79065 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47582907903 (232 tests, 30-file manifest). Actual SIGKILL; interrupted mission retained; charged computations 6 → 7; mixed checkpoint and duplicate denied; settled recall verified.
+- Fixed caller-owned mutable request race at Apex dispatch: clone job and revalidate original scope after awaits; recheck current scope/release/expiry/dependencies after durable receipt persistence. Two new regression tests. Pending CI. No external authority.
