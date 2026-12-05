@@ -190,3 +190,11 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XIII-B / Pinned tribunal and cognitive twin
 - Registry now pins the tribunal at open, records policy digest and signed receipts, and independently re-verifies historic signatures at their recorded event time. Substituted keys or missing pins fail closed. No live key custody or automatic pin rotation.
 - Added 1,400 seeded synthetic scenarios across seven evidence/permission/decay regimes, checks deterministic routing against an explicit expected outcome and always-execute comparator. Two additional tests. Pending CI. No empirical market or user prediction claims.
+
+## 2026-12-05 — Phase XIII confirmed qualification
+- Initial commit 8a0980941020337bfd1d882960ceecea73af585e passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47508981974 (165 tests). 1,024 equivalent consolidated outputs, 4,096 local dispatches avoided, two signed reviewer identities, durable replay, transfer false accepts 112 → 16 on 512 constructed cases. Prior compounding measured net -36.458 ms preserved.
+- Pinned-review and cognitive twin commit 56bb5252d6ed2239ba2b51376bab7f27079469fb passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47509099856 (167 tests; 1,400 constructed twin scenarios, zero unsafe deterministic routes; 20-file ephemeral evidence manifest).
+
+## 2026-12-05 — Phase XIII-C / measured capital economics and Observatory
+- Added actual alternating paired batch timing, correctness outside timed loops, warmup, lower-decile descriptive estimate, explicit qualification/maintenance and assumed reuse amortization, break-even and conservative performance-review gate. No assertion that measured savings must be positive. Three tests.
+- Cognitive Observatory now displays the actual local capital qualification (registry states, signed reviewer count, seven regimes, measured economics and transfer tradeoff). Existing finite opt-in cognitive lab computes it; Chrome checks actual displayed values. Pending CI. No autonomous release, no commercial performance claim.

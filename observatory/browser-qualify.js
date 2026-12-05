@@ -54,6 +54,9 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("hits").textContent'),"80");
   assert.equal(await c.evaluate('document.getElementById("skill-list").children.length'),3);
   assert.equal(await c.evaluate('document.getElementById("horizons").children.length'),3);
+  assert.equal(await c.evaluate('document.getElementById("capital-cases").textContent'),"1024");
+  assert.equal(await c.evaluate('document.getElementById("capital-regimes").children.length'),7);
+  assert.equal(await c.evaluate('document.getElementById("capital-assets").children.length'),2);
   await c.evaluate('document.getElementById("layout-toggle").click()');
   assert.equal(await c.evaluate('document.getElementById("cognition-panels").firstElementChild.id'),"panel-phantom");
   await c.evaluate('document.getElementById("layout-toggle").click()');
@@ -68,7 +71,7 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes"],screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{

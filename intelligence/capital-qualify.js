@@ -1,6 +1,6 @@
 "use strict";
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),assert=require("node:assert/strict"),{generateKeyPairSync}=require("node:crypto"),{performance}=require("node:perf_hooks");
-const {qualify:qualifyTwin}=require("./cognitive-twin");
+const {qualify:qualifyTwin}=require("./cognitive-twin"),{measure}=require("./capital-economics");
 const {CapitalRegistry}=require("./capital-registry"),{Tribunal,signReview}=require("./tribunal"),C=require("./capital-science"),S=require("./synapse"),N=require("./neshama"),{digest}=require("./scope");
 function qualify(){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"mav-capital-"));let registry;
@@ -26,9 +26,10 @@ function qualify(){
   const transfer=C.transfer(C.frozenScenarios()),decay=[0,10,50,100,200].map(now=>({now,...C.depreciation({observedAt:0,now,halfLifeMs:100,successes:1000,samples:1000})}));
   const allocation=C.allocate([{id:"qualified",critical:false,valueUnits:4096,costUnits:512,qualificationUnits:1024,valid:true},{id:"negative",critical:false,valueUnits:10,costUnits:20,qualificationUnits:5,valid:true},{id:"unreviewed",critical:true,valueUnits:9999,costUnits:1,qualificationUnits:1,valid:false}],{budget:2000});
   assert.deepEqual(allocation.accepted,["qualified"]);
+  const economics=measure([S.example(),S.example()],rows,{qualificationMs,expectedReuses:1024});assert.equal(economics.mismatches,0);
   const twin=qualifyTwin();assert.equal(twin.unsafeDeterministicRoutes,0);assert.ok(Object.values(twin.regimes).every(x=>x.mismatches===0));
-  return {format:1,mode:"synthetic-capital",productionPromotion:false,consolidation,qualificationMs,workUnitModel:{avoided,qualificationUnits,netUnits,notes:"Assigned local work-unit model, not measured monetary or latency benefit."},transfer,decay,allocation,review,twin,registry:registry.report(),recoveryVerified:true,notes:"Synthetic local records and ephemeral review keys. No live authorization, financial value, or external execution."};
+  return {format:1,mode:"synthetic-capital",productionPromotion:false,consolidation,qualificationMs,workUnitModel:{avoided,qualificationUnits,netUnits,notes:"Assigned local work-unit model, not measured monetary or latency benefit."},transfer,decay,allocation,review,twin,economics,registry:registry.report(),recoveryVerified:true,notes:"Synthetic local records and ephemeral review keys. No live authorization, financial value, or external execution."};
  }finally{registry?.close();fs.rmSync(directory,{recursive:true,force:true})}
 }
-if(require.main===module){const r=qualify();console.error("CAPITAL: "+r.consolidation.cases+" equivalent compositions; "+r.workUnitModel.avoided+" local dispatches avoided; "+r.review.reviewers.length+" signed reviewers; durable replay and terminal invalidation verified; transfer false accepts "+r.transfer.baseline.falseAccepts+" -> "+r.transfer.transfer.falseAccepts+"; twin "+r.twin.count+" scenarios, "+r.twin.unsafeDeterministicRoutes+" unsafe deterministic routes");console.log(JSON.stringify(r,null,2))}
+if(require.main===module){const r=qualify();console.error("CAPITAL: "+r.consolidation.cases+" equivalent compositions; "+r.workUnitModel.avoided+" local dispatches avoided; "+r.review.reviewers.length+" signed reviewers; durable replay and terminal invalidation verified; transfer false accepts "+r.transfer.baseline.falseAccepts+" -> "+r.transfer.transfer.falseAccepts+"; twin "+r.twin.count+" scenarios, "+r.twin.unsafeDeterministicRoutes+" unsafe deterministic routes; measured net ms "+r.economics.observedNetMs.toFixed(3)+"; performance review "+r.economics.eligibleForPerformanceReview);console.log(JSON.stringify(r,null,2))}
 module.exports={qualify};

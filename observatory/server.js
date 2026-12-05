@@ -30,7 +30,7 @@ async function start({port=8765,backend="process",demo=false,cognitive=false}={}
  const files=new Map([...assets].map(([url,[file,type]])=>[url,{type,data:fs.readFileSync(path.join(ROOT,file))}]));
  const runtime=await new Phoenix({backend}).start();
  let cognitiveReport=null,cognitiveStatus=cognitive?"RUNNING":"DISABLED";
- const cognitiveTask=cognitive?require("../intelligence/qualify").qualify().then(report=>{cognitiveReport=report;cognitiveStatus="COMPLETE"},()=>{cognitiveStatus="FAILED"}):Promise.resolve();
+ const cognitiveTask=cognitive?require("../intelligence/qualify").qualify().then(report=>{cognitiveReport={...report,capital:require("../intelligence/capital-qualify").qualify()};cognitiveStatus="COMPLETE"}).catch(()=>{cognitiveStatus="FAILED"}):Promise.resolve();
  let origin=null,closing=false,demoStatus=demo?"queued":"disabled",demoTask=null,closeTask=null;
  const view=()=>{
   const health=runtime.health(),asOf=Date.now(),audit=runtime.audit().slice(-48);
