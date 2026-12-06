@@ -1,0 +1,163 @@
+name: AEGIS Qualification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  deterministic-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retain all prior tracked capabilities
+        run: |
+          git cat-file -e e122c7086f68681bdfdcd8fb6dd6b94d19ce812b^{commit}
+          test -z "$(git diff --name-only --diff-filter=D e122c7086f68681bdfdcd8fb6dd6b94d19ce812b HEAD)"
+      - run: node --check engine.js && node --check app.js && node --check observatory/console.js && node --check observatory/hud.js && node --check observatory/hud-worker.js && node --check observatory/hud-gpu.js
+      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js apex/*.test.js strategy/*.test.js bridge/*.test.js
+      - run: node assurance/qualify.js > qualification.json
+      - run: node assurance/arena.js > arena.json
+      - run: node kernel/qualify.js > kernel.json
+      - name: Verify and publish measured kernel evidence
+        run: |
+          set -o pipefail
+          node kernel/report.js kernel.json | tee kernel-summary.md
+      - run: node kernel/phoenix-qualify.js > phoenix.json
+      - name: Verify matched Phoenix evidence
+        run: |
+          set -o pipefail
+          node kernel/phoenix-report.js phoenix.json | tee phoenix-summary.md
+      - name: Build independent Linux watchdog and verify deadlines
+        run: |
+          rustc --edition=2021 -D warnings -O kernel/watchdog.rs -o "${RUNNER_TEMP}/aegis-watchdog"
+          "${RUNNER_TEMP}/aegis-watchdog" pass 3000
+          rc=0
+          "${RUNNER_TEMP}/aegis-watchdog" fail 3000 || rc=$?
+          test "$rc" -eq 70
+          rc=0
+          "${RUNNER_TEMP}/aegis-watchdog" hang 200 || rc=$?
+          test "$rc" -eq 124
+      - name: OS process regression qualification
+        run: '"${RUNNER_TEMP}/aegis-watchdog" process 20000 > process-qualification.json'
+      - name: Restricted AST differential qualification
+        run: |
+          "${RUNNER_TEMP}/aegis-watchdog" genesis 10000 > genesis.json
+          node -e "const r=require('./genesis.json');if(r.cases!==4396||r.reports.filter(x=>x.eligibleForHumanReview).length!==3||r.reports.some(x=>x.productionPromotion)||r.productionPromotion)throw Error('invalid candidate qualification');console.log('GENESIS:',r.cases,'cases;',r.reports.filter(x=>x.eligibleForHumanReview).length,'eligible for review;',r.reports.filter(x=>x.mismatches>0).length,'rejected; no production promotion');"
+      - name: Matched durable journal qualification
+        run: node kernel/wal-qualify.js > wal.json
+      - name: Closed Wasm differential qualification
+        run: node kernel/wasm-predicate.js > wasm.json
+      - name: Bounded workload saturation qualification
+        run: node kernel/scheduler-qualify.js > scheduler.json
+      - name: Real browser Observatory qualification
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_BIN"
+          node observatory/browser-qualify.js > browser.json
+      - name: Cognitive evolution qualification
+        run: node intelligence/qualify.js > rsi.json
+      - name: Compounding intelligence qualification
+        run: node intelligence/compounding-qualify.js > compounding.json
+      - name: Cognitive capital qualification
+        run: node intelligence/capital-qualify.js > capital.json
+      - name: Canonical capital V2 qualification
+        run: node intelligence/capital-v2-qualify.js > capital-v2.json
+      - name: Signed transfer corpus qualification
+        run: node intelligence/transfer-qualify.js > transfer-v2.json
+      - name: Apex domain qualification
+        run: node apex/qualify.js > apex.json
+      - name: Convergence mission qualification
+        run: node apex/mission-qualify.js > convergence.json
+      - name: Independently replay Convergence evidence
+        run: node apex/mission-verify.js convergence.json > convergence-replay.json
+      - name: Exhaustive disclosure state qualification
+        run: node apex/disclosure-model.js > disclosure.json
+      - name: Coordinated process-death recovery qualification
+        run: node apex/recovery-qualify.js > recovery.json
+      - name: Concurrent single-flight qualification
+        run: node apex/single-flight-qualify.js > single-flight.json
+      - name: Replay browser-exported HUD draft
+        run: node observatory/hud-verify.js hud-draft.json > hud-replay.json
+      - name: Paired multiverse and strategic equilibrium qualification
+        run: node strategy/qualify.js > multiverse.json
+      - name: Native bridge geometry and encrypted IPC qualification
+        run: |
+          rustc --edition=2021 -D warnings --test bridge/geometry.rs -o "${RUNNER_TEMP}/mav-geometry-test"
+          "${RUNNER_TEMP}/mav-geometry-test"
+          node bridge/qualify.js > native-bridge.json
+      - name: Record evidence provenance
+        run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
+      - name: Verify exact tracked source inventory
+        run: |
+          node assurance/source-inventory.js collect . "$GITHUB_SHA" > source-inventory.json
+          node assurance/source-inventory.js verify . "$GITHUB_SHA" source-inventory.json
+      - name: Bind and verify qualification evidence
+        run: node assurance/manifest-cli.js demo . "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - name: Build and independently replay portable assurance capsule
+        run: |
+          node assurance/review-capsule.js pack . "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem review-capsule.json
+          node assurance/review-capsule.js verify review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem > review-capsule-report.json
+      - name: Adversarial full-chain review qualification
+        run: node assurance/review-challenge.js review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem . > review-challenge.json
+      - name: Replay signed council acceptance and veto
+        run: |
+          node -e 'const r=require("./review-challenge.json");const c=r.packet.contract;require("fs").writeFileSync("review-fixture-policy.json",JSON.stringify({pins:r.pins,reviewers:r.reviewers,author:c.author,quorum:2,issuedAt:c.issuedAt,expiresAt:c.expiresAt,now:120}))'
+          node assurance/council-verify.js review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem review-challenge.json review-fixture-policy.json . > council-replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-qualification
+          path: |
+            qualification.json
+            arena.json
+            kernel.json
+            kernel-summary.md
+            phoenix.json
+            phoenix-summary.md
+            process-qualification.json
+            genesis.json
+            wal.json
+            wasm.json
+            scheduler.json
+            rsi.json
+            compounding.json
+            capital.json
+            capital-v2.json
+            transfer-v2.json
+            apex.json
+            multiverse.json
+            native-bridge.json
+            convergence.json
+            convergence-replay.json
+            disclosure.json
+            recovery.json
+            single-flight.json
+            browser.json
+            browser-desktop.png
+            browser-mobile.png
+            cognition-desktop.png
+            canonical-desktop.png
+            apex-desktop.png
+            convergence-desktop.png
+            resilience-desktop.png
+            assurance-desktop.png
+            decision-desktop.png
+            source-inventory.json
+            hud-telemetry.png
+            hud-canvas.png
+            hud-mobile.png
+            hud-context.png
+            hud-draft.json
+            hud-replay.json
+            review-capsule.json
+            review-capsule-report.json
+            review-challenge.json
+            review-fixture-policy.json
+            council-replay.json
+            qualification-manifest.json
+            ci-ephemeral-public-key.pem
+            provenance.json
+            docs/ENGINEERING_LOG.md

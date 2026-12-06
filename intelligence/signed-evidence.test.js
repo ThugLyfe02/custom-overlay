@@ -1,0 +1,16 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),{generateKeyPairSync}=require("node:crypto");
+const {SignedEvidence,signEvidence}=require("./signed-evidence"),{EvidenceStore}=require("./evidence"),F=require("./fixtures");
+const A=F.scope,raw=(id,source,extra={})=>({id,source,revision:1,domain:"real-estate",subject:"deal",claim:"complete",value:true,knownAt:10,observedAt:10,expiresAt:100,dependencies:[],...extra});
+function setup(){
+ const a=generateKeyPairSync("ed25519"),b=generateKeyPairSync("ed25519"),c=generateKeyPairSync("ed25519");let actual=A,now=20;
+ const store=new SignedEvidence({issuers:[{source:"one",group:"group-a",publicKey:a.publicKey},{source:"two",group:"group-a",publicKey:b.publicKey},{source:"three",group:"group-b",publicKey:c.publicKey}],authorize:()=>actual,clock:()=>now,maxAgeMs:20});
+ return {store,a,b,c,setTime:v=>now=v,setScope:s=>actual=s};
+}
+const signed=(x,k,s=A,issuedAt=20)=>signEvidence(s,x,{issuedAt,privateKey:k.privateKey});
+const query={subject:"deal",claim:"complete",asOf:20};
+test("authenticated ingress verifies source, exact scope and canonical payload",()=>{const x=setup(),r=signed(raw("a","one"),x.a);assert.equal(x.store.ingest(A,r).reference.id,"a");assert.throws(()=>x.store.ingest(A,r),/revision/);const mutated=structuredClone(signed(raw("b","two"),x.b));mutated.payload.record.value=false;assert.throws(()=>x.store.ingest(A,mutated),/signature/);assert.throws(()=>x.store.ingest(A,signed(raw("c","three"),x.a)),/signature/);assert.throws(()=>x.store.ingest(A,raw("d","one")),/envelope/);assert.throws(()=>x.store.ingest({...A,session:"other"},signed(raw("d","one"),x.a)),/scope/)});
+test("independence groups prevent two issuers from manufacturing corroboration",()=>{const x=setup();x.store.ingest(A,signed(raw("a","one"),x.a));x.store.ingest(A,signed(raw("b","two"),x.b));assert.equal(x.store.assess(A,query).independentPositiveSources,1);assert.equal(x.store.assess(A,query).status,"INSUFFICIENT");x.store.ingest(A,signed(raw("c","three"),x.c));assert.equal(x.store.assess(A,query).status,"SUPPORTED")});
+test("same signing key cannot count as two independently configured groups",()=>{const k=generateKeyPairSync("ed25519");assert.throws(()=>new SignedEvidence({issuers:[{source:"one",group:"a",publicKey:k.publicKey},{source:"two",group:"b",publicKey:k.publicKey}],authorize:()=>A}),/independent/)});
+test("signed ingress rejects expired issuance and stale permission epoch",()=>{const x=setup(),r=signed(raw("a","one"),x.a);x.setTime(41);assert.throws(()=>x.store.ingest(A,r),/freshness/);const y=setup();y.store.ingest(A,signed(raw("a","one"),y.a));const next={...A,permissionEpoch:2};y.setScope(next);assert.throws(()=>y.store.assess(A,query),/scope/);assert.equal(y.store.assess(next,query).status,"INSUFFICIENT");assert.throws(()=>y.store.ingest(next,signed(raw("b","two"),y.b)),/scope/)});
+test("bounded dependency depth prevents unbounded recursive lineage",()=>{const s=new EvidenceStore({sources:["one"],authorize:()=>A});let ref=s.ingest(A,raw("root","one")).reference;for(let i=1;i<32;i++)ref=s.ingest(A,raw("n-"+i,"one",{dependencies:[ref]})).reference;assert.ok(s.inspect(A,ref,20));assert.throws(()=>s.ingest(A,raw("too-deep","one",{dependencies:[ref]})),/depth/)});

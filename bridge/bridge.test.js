@@ -1,0 +1,3 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),{pythonRoutes}=require("./tls-bridge");
+test("Python routing subprocess agrees with JavaScript policy, without sending task content",()=>{const base={task:"strategy.nash",classification:"synthetic",budgetMs:50,consentExternal:false,providerApproved:false,zeroRetentionVerified:false};const r=pythonRoutes([base,{...base,classification:"restricted"},{...base,task:"frontier.synthesis"}]);assert.deepEqual(r.map(x=>x.route),["LOCAL_DETERMINISTIC","ABSTAIN","ABSTAIN"]);assert.throws(()=>pythonRoutes([{...base,prompt:"not allowed"}]))});
