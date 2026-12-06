@@ -377,3 +377,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## Phase XX-H / Native context controls
 - Run 47585340700 reached the HUD and confirmed software WebGL, but failed the keyboard legal context after the initial current-observation check passed; one startup retry also occurred. All 251 unit/integration tests passed. No full qualification claim.
 - Replaced the two interactive paragraph surfaces with explicit native Inspect buttons and direct focus/activation events, kept hover selection and keyboard priority. Added actual cognition report context assertions, native Enter browser activation and failure diagnostics. Pending requalification.
+
+## 2026-12-05 — Phase XXI / Portable assurance review
+- Final Phase XX HUD head 0bd22ba9141cf92739889ec2558a5dc9cea1b9c0 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47585593576: 251/251 tests, real Chrome including native keyboard context, software WebGL, exported draft replay and 38-file manifest. Previous browser failures and corrections retained.
+- Added bounded portable assurance capsule containing exact signed qualification inventory, explicit separate manifest key/build pins, no extraction, verify bytes before semantic replay. Mission/publication, disclosure and HUD scenario replay; signed recovery seal/anchor checks; coalescing count reconciliation; measured optimization hold retained. Four new tests, CI pack/replay and artifact. Pending qualification. No certification or accreditation claim; ephemeral CI trust only.

@@ -86,6 +86,10 @@ jobs:
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Bind and verify qualification evidence
         run: node assurance/manifest-cli.js demo . "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - name: Build and independently replay portable assurance capsule
+        run: |
+          node assurance/review-capsule.js pack . "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem review-capsule.json
+          node assurance/review-capsule.js verify review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem > review-capsule-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-qualification
@@ -126,6 +130,8 @@ jobs:
             hud-context.png
             hud-draft.json
             hud-replay.json
+            review-capsule.json
+            review-capsule-report.json
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

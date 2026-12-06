@@ -23,13 +23,16 @@ function createManifest(root,{commit,run,privateKey}){
  identity(commit,run);const payload=canonical({format:1,mode:"synthetic-only",commit,run,files:collect(root)});
  return {payload,signature:sign(null,bytes(payload),key(privateKey,"private")).toString("base64")};
 }
-function verifyManifest(root,envelope,{commit,run,publicKey}){
+function verifyManifestEntries(entries,envelope,{commit,run,publicKey}){
  identity(commit,run);
  if(!strict(envelope,["payload","signature"])||typeof envelope.signature!=="string"||!/^[A-Za-z0-9+/]{86}==$/.test(envelope.signature))throw Error("invalid manifest envelope");
  const p=canonical(envelope.payload),s=Buffer.from(envelope.signature,"base64");
  if(s.length!==64||s.toString("base64")!==envelope.signature||!verify(null,bytes(p),key(publicKey,"public"),s))throw Error("manifest signature invalid");
  if(p.commit!==commit||p.run!==run)throw Error("qualification identity mismatch");
- if(JSON.stringify(collect(root))!==JSON.stringify(p.files))throw Error("evidence digest mismatch");
+ if(!Array.isArray(entries)||entries.length!==FILES.length)throw Error("evidence file inventory mismatch");
+ const measured=entries.map((entry,i)=>{if(!strict(entry,["name","data"])||entry.name!==FILES[i]||!Buffer.isBuffer(entry.data)||entry.data.length<1||entry.data.length>MAX)throw Error("invalid evidence entry");return {name:entry.name,bytes:entry.data.length,sha256:createHash("sha256").update(entry.data).digest("hex")}});
+ if(JSON.stringify(measured)!==JSON.stringify(p.files))throw Error("evidence digest mismatch");
  return {verified:true,commit,run,files:p.files.length,productionAuthority:false};
 }
-module.exports={FILES,createManifest,verifyManifest};
+function verifyManifest(root,envelope,policy){return verifyManifestEntries(FILES.map(name=>({name,data:readFile(root,name)})),envelope,policy)}
+module.exports={FILES,createManifest,verifyManifest,verifyManifestEntries,readFile};
