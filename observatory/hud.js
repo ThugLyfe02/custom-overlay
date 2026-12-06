@@ -48,6 +48,7 @@
  window.addEventListener("mav-hud-context",e=>{
   contexts=new Map(e.detail.map(x=>[x.id,x]));for(const option of Array.from(services.options))if(option.value.startsWith("context-"))option.remove();for(const c of contexts.values()){const o=el("option",c.label);o.value=c.id;services.append(o)}services.disabled=!evidence&&!contexts.size;if(!contexts.has(selected)&&selected.startsWith("context-"))selected="";services.value=selected;renderXray();
  });
+ window.addEventListener("mav-hud-select-context",e=>{const name=e.detail?.id;if(!contexts.has(name))return;if(shell.hidden){if(!e.detail.open)return;open()}selectTab("xray");inspect(name)});
  window.addEventListener("mav-hud-context-clear",()=>{contexts.clear();for(const o of Array.from(services.options))if(o.value.startsWith("context-"))o.remove();if(selected.startsWith("context-"))selected="";services.value=selected;services.disabled=!evidence;renderXray()});
  window.addEventListener("mav-hud-evidence",e=>{const d=e.detail;if(d?.productionAuthority!==false||!d.integrity||!d.projection?.services)return; evidence=d;services.disabled=false;put("hud-launch-state","LOCAL");put("hud-status","LOCAL EVIDENCE · SEQ "+d.integrity.sequence);if(!shell.hidden){bounds();renderXray();if(tab==="telemetry")renderGraph()}});
  window.addEventListener("mav-hud-clear",e=>clear(String(e.detail)));document.addEventListener("visibilitychange",()=>{if(document.hidden){stopPoll();clear("Evidence suspended");stopVoice();cancelSimulation()}else if(standalone&&!shell.hidden)poll()});

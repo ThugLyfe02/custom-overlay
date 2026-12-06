@@ -120,8 +120,13 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("apex-release").textContent'),"VERIFIED");
   await c.evaluate('document.getElementById("hud-launch").click();document.querySelector("[data-hud-context=context-risk]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true}))');
   assert.ok(await c.evaluate('document.getElementById("hud-xray-data").textContent.includes("MIDAS")&&document.getElementById("hud-xray-data").textContent.includes("4096")'));
-  await c.evaluate('document.querySelector("[data-hud-context=context-legal]").focus({preventScroll:true})');
-  await until(()=>c.evaluate('document.activeElement?.dataset.hudContext==="context-legal"&&document.getElementById("hud-xray-data").textContent.includes("Human review required")'),"keyboard legal context");
+  assert.ok(await c.evaluate('Array.from(document.getElementById("hud-service").options).some(o=>o.value==="context-legal")'),"Legal context must be registered");
+  await c.evaluate('document.querySelector("button[data-hud-context=context-legal]").focus({preventScroll:true})');
+  // Native keyboard activation is an explicit, independently testable context action.
+  await c.call("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+  await c.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+  try{await until(()=>c.evaluate('document.getElementById("hud-xray-data").textContent.includes("Human review required")&&document.getElementById("hud-service").value==="context-legal"'),"keyboard legal context")}
+  catch(e){console.error("HUD context diagnostic: "+await c.evaluate('JSON.stringify({active:document.activeElement?.outerHTML?.slice(0,300),selected:document.getElementById("hud-service").value,context:document.getElementById("hud-xray-data").textContent})'));throw e}
   await c.evaluate('document.querySelector("[data-hud-context=context-risk]").dispatchEvent(new PointerEvent("pointerover",{bubbles:true}))');
   assert.ok(await c.evaluate('document.getElementById("hud-xray-data").textContent.includes("Human review required")'));
   assert.equal(await c.evaluate('document.getElementById("hud-inspect-history").disabled'),true);

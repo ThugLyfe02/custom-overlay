@@ -32,7 +32,13 @@ function renderApex(a){
    if(task.job==="entities")text+=" · "+v.conflicts+" conflict";
    if(task.job==="redline")text+=" · "+v.changes.length+" draft changes";
    if(task.job==="workflow")text+=" · "+v.externalActions+" external actions";
-   const line=el("p",text,"note");if(task.job==="stress"||task.job==="redline"){line.dataset.hudContext=task.job==="stress"?"context-risk":"context-legal";line.tabIndex=0}card.append(line);
+   if(task.job==="stress"||task.job==="redline"){
+    const contextId=task.job==="stress"?"context-risk":"context-legal",line=el("button",text+" · Inspect","context-inspect");
+    line.type="button";line.dataset.hudContext=contextId;line.setAttribute("aria-label","Inspect "+task.capability+" qualification evidence");
+    line.addEventListener("focus",()=>window.dispatchEvent(new CustomEvent("mav-hud-select-context",{detail:{id:contextId,open:false}})));
+    line.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("mav-hud-select-context",{detail:{id:contextId,open:true}})));
+    card.append(line);
+   }else card.append(el("p",text,"note"));
   }
   grid.append(card);
  }

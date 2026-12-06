@@ -373,3 +373,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## 2026-12-05 — Phase XX-G / Freshness fixture correction
 - Run 47585237600: all 251 unit/integration tests passed; browser failed the initial current-observation interpretation because startup exceeded the actual freshness window. Moved synthetic observations after browser startup, immediately before navigation; unchanged 10-second runtime freshness policy and assertions. Pending full requalification.
+
+## Phase XX-H / Native context controls
+- Run 47585340700 reached the HUD and confirmed software WebGL, but failed the keyboard legal context after the initial current-observation check passed; one startup retry also occurred. All 251 unit/integration tests passed. No full qualification claim.
+- Replaced the two interactive paragraph surfaces with explicit native Inspect buttons and direct focus/activation events, kept hover selection and keyboard priority. Added actual cognition report context assertions, native Enter browser activation and failure diagnostics. Pending requalification.
