@@ -405,3 +405,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## Phase XXII-D / Scientific optimization replay
 - Trust-pin and council implementation d7cac298c53913ccb137bc232e3bda2023c57d27 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47588655211: 258 tests and nine adversarial review cases rejected, 40-file manifest, Chrome passed.
 - Added actual fusion corpus replay, complete vault/plan binding, training/holdout separation, exact output comparison, recorded timing arithmetic and economics formula recomputation in the assurance path. No claim of independently reproduced measured timing. Added one test and seventh signed-false-report mutation (eligibility inversion). Pending qualification.
+
+## 2026-12-05 — Phase XXIII / Counterfactual decision lab
+- Prior head 722c0a7b4797ebc5d4977a4149a9ef58b6d9745f passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47588842372 (full qualification).
+- Added 10,000-world paired multi-regime six-month simulation, 30,000 alternative trajectories, uncertainty and first-breach attribution, explicit independent role rubrics, hard review gates, bounded 2x2 Nash solver, deterministic model routing, signed vault receipt and exact independent capsule replay. Five tests; multiverse.json added to existing signed inventory. Pending CI. Synthetic models only, no real stakeholder twins, no private incentive inference or actual frontier model calls. Native shell and encrypted WSS are architecture targets, not installed.

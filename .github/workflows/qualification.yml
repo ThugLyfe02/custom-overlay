@@ -18,7 +18,7 @@ jobs:
           git cat-file -e e122c7086f68681bdfdcd8fb6dd6b94d19ce812b^{commit}
           test -z "$(git diff --name-only --diff-filter=D e122c7086f68681bdfdcd8fb6dd6b94d19ce812b HEAD)"
       - run: node --check engine.js && node --check app.js && node --check observatory/console.js && node --check observatory/hud.js && node --check observatory/hud-worker.js && node --check observatory/hud-gpu.js
-      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js apex/*.test.js
+      - run: node --test tests.js assurance/*.test.js kernel/*.test.js observatory/*.test.js intelligence/*.test.js apex/*.test.js strategy/*.test.js
       - run: node assurance/qualify.js > qualification.json
       - run: node assurance/arena.js > arena.json
       - run: node kernel/qualify.js > kernel.json
@@ -82,6 +82,8 @@ jobs:
         run: node apex/single-flight-qualify.js > single-flight.json
       - name: Replay browser-exported HUD draft
         run: node observatory/hud-verify.js hud-draft.json > hud-replay.json
+      - name: Paired multiverse and strategic equilibrium qualification
+        run: node strategy/qualify.js > multiverse.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
       - name: Verify exact tracked source inventory
@@ -121,6 +123,7 @@ jobs:
             capital-v2.json
             transfer-v2.json
             apex.json
+            multiverse.json
             convergence.json
             convergence-replay.json
             disclosure.json

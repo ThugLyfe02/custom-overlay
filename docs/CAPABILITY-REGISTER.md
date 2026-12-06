@@ -61,3 +61,5 @@ Phase XXI confirmation: portable offline evidence capsule, source provenance and
 Phase XXII: full-chain trust pins and optional strict checkout verification; independent production custody remains blocked.
 
 Phase XXII-C: authenticated false-report challenge and exact council acceptance/veto replay connected to CI; no actual independent review custody.
+
+Phase XXIII: paired multi-regime decision lab, finite game solver, role-based review gates and deterministic routing connected to signed qualification/capsule replay. Native shell, biometric inputs, production providers and actual stakeholder models not implemented; no private monitoring.

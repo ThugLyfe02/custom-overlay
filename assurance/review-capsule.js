@@ -33,7 +33,8 @@ async function verifyCapsule(capsule,policy,{pins=null,sourceRoot=null}={}){
  const checkedSource=sourceRoot===null?false:require("./source-inventory").verifySource(sourceRoot,json("source-inventory.json"),policy.commit).verified;
  const missionPins=pins===null?null:{publicKeys:convergence.publicKeys,flightAnchor:pins.missionAnchors.flight,releaseAnchor:pins.missionAnchors.release,controlAnchor:pins.missionAnchors.control,restartFlightAnchor:pins.missionAnchors.restartFlight,restartControlAnchor:pins.missionAnchors.restartControl};
  const assessment=await inspectCapsule({convergence,recovery,disclosure:json("disclosure.json"),singleFlight:json("single-flight.json"),canonical:json("capital-v2.json"),hudDraft:json("hud-draft.json"),browser:json("browser.json")},{missionPins});
- return {...assessment,source:{...source,checkedAgainstLocalCheckout:checkedSource},integrity:v.integrity,totalBytes:v.totalBytes,trustPins:pinResult,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
+ const decisionLab=require("../strategy/qualify").verifyEvidence(json("multiverse.json"));
+ return {...assessment,decisionLab,source:{...source,checkedAgainstLocalCheckout:checkedSource},integrity:v.integrity,totalBytes:v.totalBytes,trustPins:pinResult,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
 }
 async function main(){
  const [mode,source,commit,run,keyPath,dest,sourceRoot]=process.argv.slice(2);
