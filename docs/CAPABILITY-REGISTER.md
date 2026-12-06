@@ -59,3 +59,5 @@ Phase XXI-B: source inventory and actual assurance review panel connected to exi
 Phase XXI confirmation: portable offline evidence capsule, source provenance and evidence-classified assurance panel passed 256 tests, Chrome and 40-file manifest in run 47586369583. Seven scoped capsule claims and five blocked production categories; not defense accreditation or real operational authority.
 
 Phase XXII: full-chain trust pins and optional strict checkout verification; independent production custody remains blocked.
+
+Phase XXII-C: authenticated false-report challenge and exact council acceptance/veto replay connected to CI; no actual independent review custody.

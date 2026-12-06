@@ -96,6 +96,10 @@ jobs:
           node assurance/review-capsule.js verify review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem > review-capsule-report.json
       - name: Adversarial full-chain review qualification
         run: node assurance/review-challenge.js review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem . > review-challenge.json
+      - name: Replay signed council acceptance and veto
+        run: |
+          node -e 'const r=require("./review-challenge.json");const c=r.packet.contract;require("fs").writeFileSync("review-fixture-policy.json",JSON.stringify({pins:r.pins,reviewers:r.reviewers,author:c.author,quorum:2,issuedAt:c.issuedAt,expiresAt:c.expiresAt,now:120}))'
+          node assurance/council-verify.js review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem review-challenge.json review-fixture-policy.json . > council-replay.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-qualification
@@ -141,6 +145,8 @@ jobs:
             review-capsule.json
             review-capsule-report.json
             review-challenge.json
+            review-fixture-policy.json
+            council-replay.json
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

@@ -398,3 +398,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## Phase XXII-B / Independent review council
 - Added review council binding exact replay report, complete trust pins, verified checkout, quorum policy, author, issuance and expiry. Distinct reviewer keys cannot overlap evidence signing roles. No review can confer production authority or remove blocked prerequisites. Recomputed review packet verification, two unit tests, nine adversarial cases against actual CI capsule, quorum insufficiency and veto checks. Strict capsule CLI added. Pending CI.
+
+## Phase XXII-C / Authenticated false-report challenge
+- Added six deliberately altered but correctly re-signed synthetic capsules (disclosure, compute, provenance, recovery, HUD, mission). Each must pass manifest authentication and fail semantic review. Added separate council replay of exact signed approval and veto using explicit policy; exported fixture policy and replay evidence. Pending CI. No production signing key used or external trust established.
