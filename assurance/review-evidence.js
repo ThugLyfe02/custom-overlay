@@ -26,6 +26,7 @@ function inspect({convergence,recovery,disclosure,singleFlight,canonical},{missi
  assert.equal(canonicalDigest(disclosure),canonicalDigest(expected),"disclosure model replay mismatch");
  assert.equal(expected.reference.counterexamples.length,0);assert.ok(expected.mutants.every(x=>x.killed));
  assert.ok(canonical?.qualification&&typeof canonical.qualification.performance?.eligibleForPerformanceReview==="boolean");
+ const fusion=require("./fusion-review").replayFusion(canonical);
  const q=canonical.qualification;assert.ok(count(q.cases)&&count(q.mismatches)&&Number.isFinite(q.observedNetMs));assert.equal(canonical.productionPromotion,false);
  const claims=[
  {id:"mission-evidence",title:"Mission evidence integrity",status:"REPLAY_VERIFIED",metric:(mission.dossiers+mission.recoveredDossiers)+" dossiers / "+(mission.receipts+mission.recoveredReceipts)+" pod receipts",boundary:"Exact synthetic inputs, signatures and outputs independently recomputed; fixture trust keys."},
@@ -33,7 +34,7 @@ function inspect({convergence,recovery,disclosure,singleFlight,canonical},{missi
  {id:"disclosure",title:"Disclosure policy model",status:"REPLAY_VERIFIED",metric:expected.reference.checks+" transitions / "+expected.mutants.filter(x=>x.killed).length+" mutants rejected",boundary:"Finite abstract state model, not production identity verification."},
  {id:"recovery",title:"Interrupted execution recovery",status:"SIGNED_REPORT_CHECKED",metric:crash.signedSeals+" seals / "+crash.interrupted+" interrupted mission",boundary:"Recovery seal signatures and anchor changes checked; process death observed by original fixture, not rerun by verifier."},
  {id:"compute",title:"Concurrent workload reuse",status:"REPORT_RECONCILED",metric:compute.requests+" requests / "+compute.cold+" cold pods",boundary:"Counts reconciled; original execution not rerun; no baseline timing or financial claim."},
- {id:"optimization",title:"Measured optimization gate",status:q.performance.eligibleForPerformanceReview?"REVIEW_ELIGIBLE":"HOLD",metric:q.observedNetMs.toFixed(3)+" ms observed net",boundary:"Reported local measurement, not independent latency replay; no production promotion."}
+ {id:"optimization",title:"Measured optimization gate",status:fusion.eligible?"REVIEW_ELIGIBLE":"HOLD",metric:q.observedNetMs.toFixed(3)+" ms observed net",boundary:"All "+fusion.cases+" held-out outputs and economics formula replayed; timing samples reported, not independently reproduced. No production promotion."}
  ];
  const blocked=["Production identity and authorization integration","Independently administered production key custody","Distributed persistence and recovery","Representative operational datasets and workload validation","Formal security accreditation or authorization"];
  return {format:1,mode:"synthetic-assurance-review",claims,blocked,productionAuthority:false,accreditation:false};

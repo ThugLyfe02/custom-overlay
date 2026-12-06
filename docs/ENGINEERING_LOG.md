@@ -401,3 +401,7 @@ Every substantive change must append a dated entry recording scope, decisions, t
 
 ## Phase XXII-C / Authenticated false-report challenge
 - Added six deliberately altered but correctly re-signed synthetic capsules (disclosure, compute, provenance, recovery, HUD, mission). Each must pass manifest authentication and fail semantic review. Added separate council replay of exact signed approval and veto using explicit policy; exported fixture policy and replay evidence. Pending CI. No production signing key used or external trust established.
+
+## Phase XXII-D / Scientific optimization replay
+- Trust-pin and council implementation d7cac298c53913ccb137bc232e3bda2023c57d27 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47588655211: 258 tests and nine adversarial review cases rejected, 40-file manifest, Chrome passed.
+- Added actual fusion corpus replay, complete vault/plan binding, training/holdout separation, exact output comparison, recorded timing arithmetic and economics formula recomputation in the assurance path. No claim of independently reproduced measured timing. Added one test and seventh signed-false-report mutation (eligibility inversion). Pending qualification.

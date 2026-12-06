@@ -19,7 +19,8 @@ async function qualify(capsule){
  ["provenance-substitution","provenance.json",x=>{x.run="999"}],
  ["recovery-seal-mutation","recovery.json",x=>{x.after.payload.interrupted=[]}],
  ["hud-selection-substitution","hud-draft.json",x=>{x.selected="0".repeat(64)}],
- ["mission-finding-suppression","convergence.json",x=>{x.evidence[0].dossier.findings=[]}]
+ ["mission-finding-suppression","convergence.json",x=>{x.evidence[0].dossier.findings=[]}],
+ ["optimization-gate-inversion","capital-v2.json",x=>{x.eligible=!x.eligible}]
  ];
  const results=[];
  for(const [id,file,change] of cases){

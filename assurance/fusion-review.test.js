@@ -1,0 +1,3 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),{qualify}=require("../intelligence/capital-v2-qualify"),{replayFusion}=require("./fusion-review");
+test("offline fusion review replays all actual held-out outputs and recomputes economic gate",()=>{const r=qualify(),v=replayFusion(r);assert.equal(v.cases,1024);assert.equal(v.mismatches,0);assert.equal(v.eligible,r.eligible);assert.equal(v.timingReplay,false);const changed=structuredClone(r);changed.eligible=!changed.eligible;assert.throws(()=>replayFusion(changed),/economic eligibility/);const falseReport=structuredClone(r);falseReport.qualification.performance.conservativeNetMs+=100;assert.throws(()=>replayFusion(falseReport),/qualification evidence mismatch/)});
