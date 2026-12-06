@@ -24,12 +24,16 @@ function verifyBytes(capsule,policy){
  // Exact authenticated bytes are retained and parsed, never reopened from disk.
  return {integrity,entries:new Map(entries.map(e=>[e.name,e.data])),totalBytes:total};
 }
-async function verifyCapsule(capsule,policy){
+async function verifyCapsule(capsule,policy,{pins=null,sourceRoot=null}={}){
  const v=verifyBytes(capsule,policy),json=name=>JSON.parse(v.entries.get(name).toString("utf8")),provenance=json("provenance.json");
  if(provenance.commit!==policy.commit||provenance.run!==policy.run||provenance.mode!=="synthetic-only")throw Error("build provenance mismatch");
  const source=require("./source-inventory").validate(json("source-inventory.json"),policy.commit);
- const assessment=await inspectCapsule({convergence:json("convergence.json"),recovery:json("recovery.json"),disclosure:json("disclosure.json"),singleFlight:json("single-flight.json"),canonical:json("capital-v2.json"),hudDraft:json("hud-draft.json"),browser:json("browser.json")});
- return {...assessment,source:{...source,checkedAgainstLocalCheckout:false},integrity:v.integrity,totalBytes:v.totalBytes,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
+ const convergence=json("convergence.json"),recovery=json("recovery.json");
+ const pinResult=pins===null?null:require("./trust-pins").checkPins(pins,{convergence,recovery,source,manifestKey:policy.publicKey});
+ const checkedSource=sourceRoot===null?false:require("./source-inventory").verifySource(sourceRoot,json("source-inventory.json"),policy.commit).verified;
+ const missionPins=pins===null?null:{publicKeys:convergence.publicKeys,flightAnchor:pins.missionAnchors.flight,releaseAnchor:pins.missionAnchors.release,controlAnchor:pins.missionAnchors.control,restartFlightAnchor:pins.missionAnchors.restartFlight,restartControlAnchor:pins.missionAnchors.restartControl};
+ const assessment=await inspectCapsule({convergence,recovery,disclosure:json("disclosure.json"),singleFlight:json("single-flight.json"),canonical:json("capital-v2.json"),hudDraft:json("hud-draft.json"),browser:json("browser.json")},{missionPins});
+ return {...assessment,source:{...source,checkedAgainstLocalCheckout:checkedSource},integrity:v.integrity,totalBytes:v.totalBytes,trustPins:pinResult,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
 }
 async function main(){
  const [mode,source,commit,run,keyPath,dest]=process.argv.slice(2);

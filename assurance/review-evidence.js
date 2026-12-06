@@ -21,8 +21,8 @@ function computeEvidence(r){
  assert.ok(Array.isArray(r.elapsedMs)&&r.elapsedMs.length===r.bursts&&r.elapsedMs.every(x=>Number.isFinite(x)&&x>=0));
  return {requests:r.requests,cold:r.metrics.computed,coalesced:r.metrics.coalesced};
 }
-function inspect({convergence,recovery,disclosure,singleFlight,canonical}){
- const mission=verifyPackage(convergence),crash=recoveryEvidence(recovery),compute=computeEvidence(singleFlight),expected=disclosureQualify();
+function inspect({convergence,recovery,disclosure,singleFlight,canonical},{missionPins=null}={}){
+ const mission=verifyPackage(convergence,{pins:missionPins}),crash=recoveryEvidence(recovery),compute=computeEvidence(singleFlight),expected=disclosureQualify();
  assert.equal(canonicalDigest(disclosure),canonicalDigest(expected),"disclosure model replay mismatch");
  assert.equal(expected.reference.counterexamples.length,0);assert.ok(expected.mutants.every(x=>x.killed));
  assert.ok(canonical?.qualification&&typeof canonical.qualification.performance?.eligibleForPerformanceReview==="boolean");
@@ -38,8 +38,8 @@ function inspect({convergence,recovery,disclosure,singleFlight,canonical}){
  const blocked=["Production identity and authorization integration","Independently administered production key custody","Distributed persistence and recovery","Representative operational datasets and workload validation","Formal security accreditation or authorization"];
  return {format:1,mode:"synthetic-assurance-review",claims,blocked,productionAuthority:false,accreditation:false};
 }
-async function inspectCapsule(data){
- const report=inspect(data),draft=await verifyDraft(data.hudDraft);
+async function inspectCapsule(data,options){
+ const report=inspect(data,options),draft=await verifyDraft(data.hudDraft);
  assert.equal(data.browser.mode,"synthetic-local-real-chrome");assert.equal(data.browser.productionAuthority,false);assert.ok(Array.isArray(data.browser.checks)&&data.browser.checks.includes("exact exported Blob and local worker import replay"));
  report.claims.push({id:"hud",title:"Portable scenario evidence",status:"REPLAY_VERIFIED",metric:draft.branches+" browser-exported branch(es)",boundary:"Exact numerical replay of exported draft; browser report records original interactions."});
  return report;
