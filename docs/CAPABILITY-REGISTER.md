@@ -63,3 +63,5 @@ Phase XXII: full-chain trust pins and optional strict checkout verification; ind
 Phase XXII-C: authenticated false-report challenge and exact council acceptance/veto replay connected to CI; no actual independent review custody.
 
 Phase XXIII: paired multi-regime decision lab, finite game solver, role-based review gates and deterministic routing connected to signed qualification/capsule replay. Native shell, biometric inputs, production providers and actual stakeholder models not implemented; no private monitoring.
+
+Phase XXIII-B: real local mutually pinned TLS bridge, Python metadata routing parity and Rust geometry planner added. WSS/native shell integration, approved external models and private deployment remain unimplemented.
