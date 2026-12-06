@@ -27,8 +27,9 @@ function verifyBytes(capsule,policy){
 async function verifyCapsule(capsule,policy){
  const v=verifyBytes(capsule,policy),json=name=>JSON.parse(v.entries.get(name).toString("utf8")),provenance=json("provenance.json");
  if(provenance.commit!==policy.commit||provenance.run!==policy.run||provenance.mode!=="synthetic-only")throw Error("build provenance mismatch");
+ const source=require("./source-inventory").validate(json("source-inventory.json"),policy.commit);
  const assessment=await inspectCapsule({convergence:json("convergence.json"),recovery:json("recovery.json"),disclosure:json("disclosure.json"),singleFlight:json("single-flight.json"),canonical:json("capital-v2.json"),hudDraft:json("hud-draft.json"),browser:json("browser.json")});
- return {...assessment,integrity:v.integrity,totalBytes:v.totalBytes,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
+ return {...assessment,source:{...source,checkedAgainstLocalCheckout:false},integrity:v.integrity,totalBytes:v.totalBytes,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
 }
 async function main(){
  const [mode,source,commit,run,keyPath,dest]=process.argv.slice(2);

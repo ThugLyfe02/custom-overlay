@@ -84,6 +84,10 @@ jobs:
         run: node observatory/hud-verify.js hud-draft.json > hud-replay.json
       - name: Record evidence provenance
         run: node -e "require('fs').writeFileSync('provenance.json',JSON.stringify({commit:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,node:process.version,mode:'synthetic-only'},null,2))"
+      - name: Verify exact tracked source inventory
+        run: |
+          node assurance/source-inventory.js collect . "$GITHUB_SHA" > source-inventory.json
+          node assurance/source-inventory.js verify . "$GITHUB_SHA" source-inventory.json
       - name: Bind and verify qualification evidence
         run: node assurance/manifest-cli.js demo . "$GITHUB_SHA" "$GITHUB_RUN_ID"
       - name: Build and independently replay portable assurance capsule
@@ -124,6 +128,8 @@ jobs:
             apex-desktop.png
             convergence-desktop.png
             resilience-desktop.png
+            assurance-desktop.png
+            source-inventory.json
             hud-telemetry.png
             hud-canvas.png
             hud-mobile.png

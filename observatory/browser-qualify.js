@@ -141,6 +141,12 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("continuity-recall").textContent'),"DENIED");
   assert.equal(await c.evaluate('document.getElementById("recovery-signal").textContent'),"SIGKILL");
   assert.equal(await c.evaluate('document.getElementById("recovery-gate").textContent'),"VERIFIED");
+  assert.equal(await c.evaluate('document.getElementById("assurance-claims").children.length'),6);
+  assert.equal(await c.evaluate('document.getElementById("assurance-replayed").textContent'),"3");
+  assert.equal(await c.evaluate('document.getElementById("assurance-blocked").children.length'),5);
+  await c.evaluate('document.getElementById("assurance-filter").value="REPLAY_VERIFIED";document.getElementById("assurance-filter").dispatchEvent(new Event("change",{bubbles:true}))');
+  assert.equal(await c.evaluate('document.getElementById("assurance-claims").children.length'),3);
+  await c.evaluate('document.getElementById("assurance-filter").value="all";document.getElementById("assurance-filter").dispatchEvent(new Event("change",{bubbles:true}))');
   assert.equal(await c.evaluate('document.getElementById("recovery-publications").textContent'),"4");
   assert.equal(await c.evaluate('document.getElementById("single-flight-cold").textContent'),"10");
   assert.equal(await c.evaluate('document.getElementById("single-flight-total").textContent'),"30");
@@ -168,6 +174,8 @@ async function main(){
   fs.writeFileSync("convergence-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.evaluate('document.getElementById("resilience-panel").scrollIntoView({block:"start"})');
   fs.writeFileSync("resilience-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await c.evaluate('document.getElementById("assurance-panel").scrollIntoView({block:"start"})');
+  fs.writeFileSync("assurance-desktop.png",Buffer.from((await c.call("Page.captureScreenshot",{format:"png"})).data,"base64"));
   await c.call("Page.navigate",{url:app.origin+"/observatory/"});
   await until(()=>c.evaluate('document.getElementById("connection")?.textContent==="LOCAL KERNEL CONNECTED"'),"return to observatory");
   await app.close();app=null;
@@ -175,7 +183,7 @@ async function main(){
   assert.equal(await c.evaluate('document.getElementById("sequence").textContent'),"—");
   assert.equal(await c.evaluate('document.getElementById("history-inspect").disabled'),true);
   assert.equal(c.exceptions.length,0);
-  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,hudRenderer,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings","actual recovery and single-flight report with journal details","HUD registered X-ray, observed telemetry, time diff, worker canvas, draft tray, branch selection and cleanup","HUD mobile bounds","exact exported Blob and local worker import replay","registered quantitative and legal context on cognition page"],hudDraft:"hud-draft.json",screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png","resilience-desktop.png","hud-telemetry.png","hud-canvas.png","hud-mobile.png","hud-context.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
+  const report={mode:"synthetic-local-real-chrome",productionAuthority:false,hudRenderer,desktop:{width:1440,height:1000,overflow:false},mobile:{width:390,height:844,overflow:false},checks:["live verified sequence","historical replay without mutation","pause clears history","resume refreshes","disconnect clears live evidence","no uncaught page exception","actual cognition report desktop/mobile","explicit adaptive layout preview and restore","three calibrated sequence horizons","actual capital ledger and seven twin regimes","canonical vault and signed transfer results","five-domain Apex matrix and signed release results","Convergence mission selection and findings","actual recovery and single-flight report with journal details","HUD registered X-ray, observed telemetry, time diff, worker canvas, draft tray, branch selection and cleanup","HUD mobile bounds","exact exported Blob and local worker import replay","registered quantitative and legal context on cognition page","assurance evidence classification and unresolved prerequisites"],hudDraft:"hud-draft.json",screenshots:["browser-desktop.png","browser-mobile.png","cognition-desktop.png","canonical-desktop.png","apex-desktop.png","convergence-desktop.png","resilience-desktop.png","hud-telemetry.png","hud-canvas.png","hud-mobile.png","hud-context.png","assurance-desktop.png"],notes:"Targeted functional/browser layout checks, not complete accessibility or visual regression certification."};
   console.error("OBSERVATORY: real Chrome desktop/mobile, historical replay, pause/resume and disconnect checks passed");
   console.log(JSON.stringify(report,null,2));
  }finally{

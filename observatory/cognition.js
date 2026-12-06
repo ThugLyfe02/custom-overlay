@@ -76,6 +76,22 @@ function renderResilience(v){
  const sorted=[...b.elapsedMs].sort((a,b)=>a-b);put("single-flight-latency",ms(sorted[Math.ceil(sorted.length*.5)-1])+" / "+ms(sorted.at(-1)));
  const bursts=$("single-flight-bursts");bursts.replaceChildren();for(const [i,t] of b.elapsedMs.entries()){const tile=el("div",undefined,"burst-cell");tile.append(el("small","BURST "+String(i+1).padStart(2,"0")),el("strong",t.toFixed(1)+" ms"));bursts.append(tile)}
 }
+let assuranceEvidence=null;
+function filterAssurance(){
+ const root=$("assurance-claims"),filter=$("assurance-filter").value;root.replaceChildren();
+ if(!assuranceEvidence)return;
+ for(const c of assuranceEvidence.claims.filter(x=>filter==="all"||filter==="reported"&&["SIGNED_REPORT_CHECKED","REPORT_RECONCILED"].includes(x.status)||x.status===filter)){
+  const item=el("article",undefined,"assurance-claim"),head=el("div",undefined,"assurance-claim-head");
+  head.append(el("strong",c.title),el("span",c.status.replaceAll("_"," "),c.status==="REPLAY_VERIFIED"?"recovery-pass":c.status==="HOLD"?"recovery-hold":"note"));item.append(head,el("p",c.metric,"assurance-metric"),el("p",c.boundary,"note"));root.append(item);
+ }
+ if(!root.children.length)root.append(el("p","No claims in this category.","note"));
+}
+$("assurance-filter").addEventListener("change",filterAssurance);
+function renderAssurance(r){
+ if(r?.mode!=="synthetic-assurance-review"||r.productionAuthority!==false||r.accreditation!==false||!Array.isArray(r.claims)||!Array.isArray(r.blocked))throw Error("invalid assurance review");
+ assuranceEvidence=r;put("assurance-replayed",String(r.claims.filter(c=>c.status==="REPLAY_VERIFIED").length));put("assurance-reported",String(r.claims.filter(c=>["SIGNED_REPORT_CHECKED","REPORT_RECONCILED"].includes(c.status)).length));put("assurance-gate",r.claims.find(c=>c.id==="optimization").status.replaceAll("_"," "));
+ const blocked=$("assurance-blocked");blocked.replaceChildren();for(const b of r.blocked){const item=el("div",undefined,"skill-row");item.append(el("strong",b),el("b","UNQUALIFIED"));blocked.append(item)}filterAssurance();
+}
 function render(r){
  if(r?.mode!=="synthetic-rsi"||r.productionPromotion!==false||!r.neshama||!r.hypergraph||!r.phantom)throw Error("invalid cognition evidence");
  const n=r.neshama,w=n.reports.find(x=>x.eligibleForHumanReview),g=r.hypergraph,p=r.phantom;
@@ -87,7 +103,7 @@ function render(r){
  $("confidence").replaceChildren();for(const [context,rows] of Object.entries(p.calibration)){const top=rows[0],row=el("div",undefined,"confidence-row"),a=el("div");a.append(el("strong",context+" → "+top.intent),el("span"," · "+top.samples+" held-out samples"));const meter=el("meter");meter.min=0;meter.max=1;meter.low=.85;meter.high=.95;meter.optimum=1;meter.value=top.lower95;meter.setAttribute("aria-label",context+" lower confidence bound");a.append(meter);row.append(a,el("span",(top.eligible?"PREPARE":"ABSTAIN")+" / lower 95% "+pct(top.lower95)));$("confidence").append(row)}
  const horizon=$("horizons");horizon.replaceChildren();for(const h of p.multiHorizon.calibration["deal-opened"]){const row=el("div",undefined,"confidence-row");row.append(el("strong","Step "+h.horizon+" / "+h.intent),el("span",(h.prefixQualified?"PREFIX QUALIFIED":"ABSTAIN")+" · joint lower 95% "+pct(h.lower95)));horizon.append(row)}
  layoutEvidence=r.layout;previewed=false;applyOrder(canonicalPanels);$("layout-toggle").disabled=!layoutEvidence.eligibleForPreview;put("layout-toggle","Preview qualified order");put("layout-result",layoutEvidence.baseline.logicalSteps+" → "+layoutEvidence.candidate.logicalSteps+" logical navigation steps across "+layoutEvidence.holdoutSamples+" held-out synthetic tasks. "+(layoutEvidence.eligibleForPreview?"Candidate eligible for local preview.":"Candidate rejected."));
- put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);renderResilience(r.resilience);$("cog-report").hidden=false;
+ put("misses",String(p.execution.misses));put("invalidated",String(p.metrics.invalidations));put("ghost-time",ms(p.timing.direct.p99Ms)+" / "+ms(p.timing.release.p99Ms));put("prep-time",ms(p.timing.precompute.p99Ms));renderCapital(r.capital);renderCanonical(r.canonical,r.transfer);renderApex(r.apex);renderConvergence(r.convergence);renderResilience(r.resilience);renderAssurance(r.review);$("cog-report").hidden=false;
  if(window.MavHudContext){try{window.dispatchEvent(new CustomEvent("mav-hud-context",{detail:window.MavHudContext.project(r)}))}catch{window.dispatchEvent(new Event("mav-hud-context-clear"))}}
 }
 async function refresh(){

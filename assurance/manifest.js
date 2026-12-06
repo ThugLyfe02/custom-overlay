@@ -1,13 +1,13 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{createHash,createPrivateKey,createPublicKey,sign,verify}=require("node:crypto");
 const DOMAIN="mav-sovereign/qualification-manifest/v1\n",MAX=16*1024*1024;
-const FILES=Object.freeze(["apex-desktop.png","apex.json","arena.json","browser-desktop.png","browser-mobile.png","browser.json","capital.json","capital-v2.json","canonical-desktop.png","cognition-desktop.png","compounding.json","convergence-desktop.png","convergence-replay.json","convergence.json","disclosure.json","docs/ENGINEERING_LOG.md","genesis.json","hud-telemetry.png","hud-canvas.png","hud-mobile.png","hud-context.png","hud-draft.json","hud-replay.json","kernel-summary.md","kernel.json","phoenix-summary.md","phoenix.json","process-qualification.json","provenance.json","qualification.json","recovery.json","resilience-desktop.png","rsi.json","scheduler.json","single-flight.json","transfer-v2.json","wal.json","wasm.json"].sort());
+const FILES=Object.freeze(["apex-desktop.png","apex.json","arena.json","assurance-desktop.png","browser-desktop.png","browser-mobile.png","browser.json","capital.json","capital-v2.json","canonical-desktop.png","cognition-desktop.png","compounding.json","convergence-desktop.png","convergence-replay.json","convergence.json","disclosure.json","docs/ENGINEERING_LOG.md","genesis.json","hud-telemetry.png","hud-canvas.png","hud-mobile.png","hud-context.png","hud-draft.json","hud-replay.json","kernel-summary.md","kernel.json","phoenix-summary.md","phoenix.json","process-qualification.json","provenance.json","qualification.json","recovery.json","resilience-desktop.png","rsi.json","scheduler.json","single-flight.json","source-inventory.json","transfer-v2.json","wal.json","wasm.json"].sort());
 const strict=(x,keys)=>x!==null&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 function identity(commit,run){if(typeof commit!=="string"||!/^[a-f0-9]{40}$/.test(commit)||typeof run!=="string"||!/^[1-9][0-9]{0,19}$/.test(run))throw Error("invalid qualification identity")}
 function readFile(root,name){
  const parent=fs.realpathSync(root),file=path.resolve(parent,name);
  if(!file.startsWith(parent+path.sep)||fs.realpathSync(file)!==file)throw Error("evidence path must remain inside root without symlinks");
- const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
  try{const stat=fs.fstatSync(fd);if(!stat.isFile()||stat.size<1||stat.size>MAX)throw Error("invalid evidence file size or type");const b=Buffer.alloc(stat.size);let off=0;while(off<b.length){const n=fs.readSync(fd,b,off,b.length-off,off);if(n<=0)throw Error("evidence changed during read");off+=n}if(fs.fstatSync(fd).size!==stat.size)throw Error("evidence changed during read");return b}finally{fs.closeSync(fd)}
 }
 function collect(root){return FILES.map(name=>{const b=readFile(root,name);return {name,bytes:b.length,sha256:createHash("sha256").update(b).digest("hex")}})}
