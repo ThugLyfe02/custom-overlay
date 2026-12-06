@@ -94,6 +94,8 @@ jobs:
         run: |
           node assurance/review-capsule.js pack . "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem review-capsule.json
           node assurance/review-capsule.js verify review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem > review-capsule-report.json
+      - name: Adversarial full-chain review qualification
+        run: node assurance/review-challenge.js review-capsule.json "$GITHUB_SHA" "$GITHUB_RUN_ID" ci-ephemeral-public-key.pem . > review-challenge.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-qualification
@@ -138,6 +140,7 @@ jobs:
             hud-replay.json
             review-capsule.json
             review-capsule-report.json
+            review-challenge.json
             qualification-manifest.json
             ci-ephemeral-public-key.pem
             provenance.json

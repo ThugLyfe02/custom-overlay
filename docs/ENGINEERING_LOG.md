@@ -395,3 +395,6 @@ Every substantive change must append a dated entry recording scope, decisions, t
 ## 2026-12-05 — Phase XXII / Full-chain trust pinning
 - Previous documentation head 1563bf76832fa84491f76c4450cedfe16677da40 passed https://github.com/ThugLyfe02/custom-overlay/actions/runs/47586505330.
 - Added complete manifest, source, mission signer/provider/reviewer, five mission anchor and recovery seal pins, cryptographic cross-role key separation, optional strict capsule replay and trusted checkout verification. Existing fixture-only replay retained. Review callers must independently obtain pins; copying them from the same artifact is not independent trust. No production authority. Pending qualification.
+
+## Phase XXII-B / Independent review council
+- Added review council binding exact replay report, complete trust pins, verified checkout, quorum policy, author, issuance and expiry. Distinct reviewer keys cannot overlap evidence signing roles. No review can confer production authority or remove blocked prerequisites. Recomputed review packet verification, two unit tests, nine adversarial cases against actual CI capsule, quorum insufficiency and veto checks. Strict capsule CLI added. Pending CI.

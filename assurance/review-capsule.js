@@ -36,13 +36,13 @@ async function verifyCapsule(capsule,policy,{pins=null,sourceRoot=null}={}){
  return {...assessment,source:{...source,checkedAgainstLocalCheckout:checkedSource},integrity:v.integrity,totalBytes:v.totalBytes,trustPins:pinResult,manifestDigest:createHash("sha256").update(JSON.stringify(capsule.manifest)).digest("hex"),trust:"Supplied manifest key; CI fixture keys do not establish independent institutional trust."};
 }
 async function main(){
- const [mode,source,commit,run,keyPath,dest]=process.argv.slice(2);
- if(!["pack","verify"].includes(mode)||!source||!commit||!run||!keyPath||mode==="pack"&&!dest||mode==="verify"&&dest)throw Error("usage: review-capsule.js pack root commit run public-key.pem destination.json | verify capsule.json commit run public-key.pem");
+ const [mode,source,commit,run,keyPath,dest,sourceRoot]=process.argv.slice(2);
+ if(!["pack","verify","strict-verify"].includes(mode)||!source||!commit||!run||!keyPath||mode==="pack"&&!dest||mode==="verify"&&dest||mode==="strict-verify"&&(!dest||!sourceRoot))throw Error("usage: review-capsule.js pack root commit run public-key.pem destination.json | verify capsule.json commit run public-key.pem | strict-verify capsule.json commit run public-key.pem pins.json checkout");
  const policy={commit,run,publicKey:loadBounded(keyPath,65536)};
  if(mode==="pack"){
   const path=require("node:path"),envelope=JSON.parse(readFile(source,"qualification-manifest.json").toString("utf8")),c=pack(source,envelope,policy),bytes=Buffer.from(JSON.stringify(c));
   if(bytes.length>MAX)throw Error("encoded capsule budget");fs.writeFileSync(dest,bytes,{flag:"wx",mode:0o600});console.error("CAPSULE PACK: "+c.entries.length+" signed evidence files");
- }else{const report=await verifyCapsule(JSON.parse(loadBounded(source).toString("utf8")),policy);console.error("CAPSULE VERIFY: "+report.integrity.files+" authenticated files; "+report.claims.length+" scoped claims; "+report.blocked.length+" blocked categories");console.log(JSON.stringify(report,null,2))}
+ }else{const report=await verifyCapsule(JSON.parse(loadBounded(source).toString("utf8")),policy,mode==="strict-verify"?{pins:JSON.parse(loadBounded(dest,65536).toString("utf8")),sourceRoot}:{});console.error("CAPSULE VERIFY: "+report.integrity.files+" authenticated files; "+report.claims.length+" scoped claims; "+report.blocked.length+" blocked categories");console.log(JSON.stringify(report,null,2))}
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});
 module.exports={pack,verifyBytes,verifyCapsule,loadBounded};
