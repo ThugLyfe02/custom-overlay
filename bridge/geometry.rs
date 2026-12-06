@@ -3,7 +3,7 @@ use std::io::{self, Read};
 #[derive(Debug, PartialEq, Eq)]
 struct Rect { x:i64, y:i64, w:i64, h:i64 }
 fn place(v:&[i64])->Option<Rect>{
-    if v.len()!=10 || v.iter().any(|x| x.abs()>1_000_000) {return None;}
+    if v.len()!=10 || v.iter().any(|x| !(-1_000_000..=1_000_000).contains(x)) {return None;}
     let (x,y,w,h,mx,my,mw,mh,dpi,margin)=(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8],v[9]);
     if w<1||h<1||mw<1||mh<1||!(500..=4000).contains(&dpi)||!(0..=128).contains(&margin){return None;}
     let left=x.max(mx); let top=y.max(my); let right=(x+w).min(mx+mw); let bottom=(y+h).min(my+mh);

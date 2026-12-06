@@ -144,6 +144,7 @@ jobs:
             convergence-desktop.png
             resilience-desktop.png
             assurance-desktop.png
+            decision-desktop.png
             source-inventory.json
             hud-telemetry.png
             hud-canvas.png

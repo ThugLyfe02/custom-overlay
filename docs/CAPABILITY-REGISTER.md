@@ -65,3 +65,5 @@ Phase XXII-C: authenticated false-report challenge and exact council acceptance/
 Phase XXIII: paired multi-regime decision lab, finite game solver, role-based review gates and deterministic routing connected to signed qualification/capsule replay. Native shell, biometric inputs, production providers and actual stakeholder models not implemented; no private monitoring.
 
 Phase XXIII-B: real local mutually pinned TLS bridge, Python metadata routing parity and Rust geometry planner added. WSS/native shell integration, approved external models and private deployment remain unimplemented.
+
+Phase XXIII-C: actual Multiverse decision panel with signed synthetic evidence, sensitivity, reviewer objections and finite game/routing displays wired to isolated cognition worker. Pending CI.

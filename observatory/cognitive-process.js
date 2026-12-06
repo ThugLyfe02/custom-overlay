@@ -10,7 +10,7 @@ function runCognition({deadlineMs=30000}={}){
   const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);err?reject(err):resolve(value)};
   const timer=setTimeout(()=>{failure=Error("cognition deadline");stop()},deadlineMs);
   child.on("message",m=>{
-   if(result||!m||m.format!==1||m.mode!=="synthetic-cognition-worker"||m.pid!==child.pid||m.report?.mode!=="synthetic-rsi"||m.report.productionPromotion!==false||m.report.canonical?.productionPromotion!==false||m.report.transfer?.productionPromotion!==false||m.report.apex?.productionAuthority!==false||m.report.convergence?.productionAuthority!==false||m.report.resilience?.productionAuthority!==false||m.report.review?.productionAuthority!==false||m.report.review?.accreditation!==false||Buffer.byteLength(JSON.stringify(m))>MAX_BYTES){failure=Error("invalid cognition IPC");stop();return}
+   if(result||!m||m.format!==1||m.mode!=="synthetic-cognition-worker"||m.pid!==child.pid||m.report?.mode!=="synthetic-rsi"||m.report.productionPromotion!==false||m.report.canonical?.productionPromotion!==false||m.report.transfer?.productionPromotion!==false||m.report.apex?.productionAuthority!==false||m.report.convergence?.productionAuthority!==false||m.report.resilience?.productionAuthority!==false||m.report.review?.productionAuthority!==false||m.report.review?.accreditation!==false||m.report.decisionLab?.productionAuthority!==false||Buffer.byteLength(JSON.stringify(m))>MAX_BYTES){failure=Error("invalid cognition IPC");stop();return}
    result=m;
   });
   child.once("error",()=>finish(Error("cognition process failure")));
